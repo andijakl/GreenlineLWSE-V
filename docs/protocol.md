@@ -94,7 +94,7 @@ It then sends the current value and, from then on, every change as `HLVal`. One 
 The integration ignores the acknowledgement and uses only `path` and `result` of each value; entries whose `result` is not a string are skipped. The meaning of `type` is unknown; it differs between data points.
 
 - There is no command to cancel a subscription; subscriptions end with the connection. The integration therefore only subscribes to the data points of enabled entities.
-- The controller sometimes acknowledges a subscription without ever sending the value. The controller accepts repeated subscriptions to the same data point, so the integration repeats subscriptions without a value, first after 15 seconds and then with doubling intervals up to five minutes. Once all values have arrived, the interval starts at 15 seconds again.
+- The controller sometimes acknowledges a subscription without ever sending the value. The controller accepts repeated subscriptions to the same data point, so the integration repeats subscriptions without a value, first after 15 seconds and then with doubling intervals up to five minutes. The integration checks for missing values only when the current interval has passed; when a check finds all values present, the interval returns to 15 seconds.
 - The controller sends no values for data points that the logged-in user may not access, for example circuits the user is not allowed to see.
 
 ### `setVMValue` (write)
@@ -147,7 +147,7 @@ Reply:
 | 201      | Cooling enabled                    | `0`, `1`                   | Yes     |
 | 202      | Cooling active                     | `0`, `1`                   | No      |
 
-The HVAC mode of a climate entity is the combination of heating enabled and cooling enabled: off (`0`, `0`), heat (`1`, `0`), cool (`0`, `1`), and heat/cool (`1`, `1`). Any other combination, or a missing flag, gives an unknown mode. To change the mode, the integration writes the two flags one after the other, heating first. The current action is heating if heating is active (variable 3), otherwise cooling if cooling is active (variable 202), otherwise idle.
+The HVAC mode of a climate entity is the combination of heating enabled and cooling enabled: off (`0`, `0`), heat (`1`, `0`), cool (`0`, `1`), and heat/cool (`1`, `1`). Any other combination, or a missing flag, gives an unknown mode. To change the mode, the integration writes the two flags one after the other, heating first. The current action is off if the mode is off, even if the controller still reports a circuit as active. Otherwise it is heating if heating is active (variable 3), cooling if cooling is active (variable 202), and idle if neither is active.
 
 ### Warm-water circuits: `1.101.<n>.<variable>`, n = 1–2
 
