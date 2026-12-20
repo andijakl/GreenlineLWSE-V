@@ -156,7 +156,7 @@ class FakeController:
     def _hotlink_values(self, daps: list[str]) -> str:
         values = []
         for dap in daps:
-            function, group, unit, variable = (int(part) for part in dap.split("."))
+            unit, group, function, variable = (int(part) for part in dap.split("."))
             values.append(
                 {
                     "dap": {
