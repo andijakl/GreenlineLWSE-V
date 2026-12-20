@@ -135,6 +135,8 @@ uv sync --locked --all-groups
 ./validate.sh
 ```
 
+The controller protocol is described in [docs/protocol.md](docs/protocol.md).
+
 `./validate.sh` verifies the lockfile, checks version consistency, runs all pre-commit hooks (including strict mypy checks), and runs the complete test suite with coverage. For a focused test, invoke pytest through the locked test group:
 
 ```bash
