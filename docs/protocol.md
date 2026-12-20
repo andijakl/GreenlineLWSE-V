@@ -16,7 +16,7 @@ The connection stays open; the controller pushes changed values. The integration
 
 ## Frames
 
-Each WebSocket text message holds one or more frames, each terminated by `\n`:
+Each WebSocket text message holds exactly one frame, terminated by `\n`. The controller's web app parses every message as a single frame, and the integration does the same:
 
 - From the client to the controller: `#` followed by a JSON object.
 - From the controller to the client: `@` followed by a JSON object.
@@ -105,7 +105,6 @@ Reply:
 
 | Variable | Meaning                            | Values                     | Written |
 | -------- | ---------------------------------- | -------------------------- | ------- |
-| 0        | Name of the circuit                | Text, URL-encoded          | No      |
 | 2        | Heating enabled                    | `0`, `1`                   | Yes     |
 | 3        | Heating active                     | `0`, `1`                   | No      |
 | 5        | Target room temperature            | °C                         | Yes     |
@@ -120,7 +119,6 @@ The HVAC mode of a climate entity is the combination of heating enabled and cool
 
 | Variable | Meaning                    | Values                     | Written |
 | -------- | -------------------------- | -------------------------- | ------- |
-| 0        | Operating mode             | List value                 | No      |
 | 5        | Target temperature         | °C, web app limit 0–99     | Yes     |
 | 6        | Reduced target temperature | °C, web app limit 0–99     | Yes     |
 | 20       | Current temperature        | °C, `---` without a sensor | No      |
@@ -141,3 +139,12 @@ The HVAC mode of a climate entity is the combination of heating enabled and cool
 | `1.180.0.37`, `1.180.0.41`               | Compressor and backup heater operating hours | h                                                                                                             |
 
 All of these data points can be read by a normal (non-expert) user.
+
+### Other observed data points
+
+The integration does not use these data points; they are listed for reference.
+
+| Data point    | Meaning                                  | Values            |
+| ------------- | ---------------------------------------- | ----------------- |
+| `1.100.<n>.0` | Name of heating circuit _n_              | Text, URL-encoded |
+| `1.101.<n>.0` | Operating mode of warm-water circuit _n_ | List value        |
