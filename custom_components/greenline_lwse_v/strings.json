@@ -111,7 +111,7 @@
         "name": "Heat energy heating"
       },
       "heat_energy_warm_water": {
-        "name": "Heat energy warm water"
+        "name": "Heat energy warm water {circuit}"
       },
       "heat_energy_cooling": {
         "name": "Heat energy cooling"

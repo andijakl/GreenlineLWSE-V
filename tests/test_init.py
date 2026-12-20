@@ -277,7 +277,8 @@ async def test_only_enabled_entities_are_subscribed(
         "return_temperature",
         "heat_energy",
         "heat_energy_heating",
-        "heat_energy_warm_water",
+        "heat_energy_warm_water_1",
+        "heat_energy_warm_water_2",
         "heat_energy_cooling",
         "flow_rate",
         "compressor_starts",
@@ -383,8 +384,16 @@ async def test_detected_circuits_are_enabled_by_default(
         f"climate.{prefix}_heating_circuit_6",
         f"number.{prefix}_warm_water_1_target_temperature",
         WARM_WATER,
+        # Heat energy sensors stay disabled by default, also for detected circuits.
+        f"sensor.{prefix}_heat_energy_warm_water_2",
     ):
         assert _disabled_by(hass, disabled) is er.RegistryEntryDisabler.INTEGRATION
+    assert (
+        er.async_get(hass).async_get_entity_id(
+            Platform.SENSOR, DOMAIN, f"{TEST_DEVICE_ID}_heat_energy_warm_water_2"
+        )
+        == f"sensor.{prefix}_heat_energy_warm_water_2"
+    )
     subscriptions = mock_config_entry.runtime_data.client.subscriptions
     assert not {
         dap for dap in subscriptions if dap.startswith(("1.100.1.", "1.101.1."))
@@ -532,6 +541,11 @@ async def test_upgrade_keeps_entities_of_first_circuits(
             "warm_water_temperature",
             "47.2",
         ),
+        "sensor.greenline_lwse_v_heat_energy_warm_water": (
+            Platform.SENSOR,
+            "heat_energy_warm_water",
+            "19664",
+        ),
     }
     for entity_id, (platform, key, _) in legacy.items():
         entity_registry.async_get_or_create(
@@ -558,3 +572,8 @@ async def test_upgrade_keeps_entities_of_first_circuits(
     climate = hass.states.get("climate.greenline_lwse_v")
     assert climate is not None
     assert climate.attributes["friendly_name"] == "Greenline Heating circuit 1"
+    heat_energy = hass.states.get("sensor.greenline_lwse_v_heat_energy_warm_water")
+    assert heat_energy is not None
+    assert (
+        heat_energy.attributes["friendly_name"] == "Greenline Heat energy warm water 1"
+    )

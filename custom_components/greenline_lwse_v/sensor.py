@@ -148,6 +148,20 @@ def _heat_energy(
     )
 
 
+def _warm_water_heat_energy(ww: Circuit) -> GreenlineLWSESensorEntityDescription:
+    # Warm water 1 keeps the key of the former single warm-water heat energy sensor.
+    key = "heat_energy_warm_water"
+    return replace(
+        _heat_energy(
+            key if ww.number == 1 else f"{key}_{ww.number}",
+            (DAP_HEAT_ENERGY_WARM_WATER[ww.number],),
+        ),
+        translation_key=key,
+        translation_placeholders={"circuit": str(ww.number)},
+        circuit=ww,
+    )
+
+
 def _operating_hours(key: str, dap: str) -> GreenlineLWSESensorEntityDescription:
     return GreenlineLWSESensorEntityDescription(
         key=key,
@@ -202,7 +216,7 @@ SENSOR_DESCRIPTIONS: tuple[GreenlineLWSESensorEntityDescription, ...] = (
     ),
     _heat_energy("heat_energy", (DAP_HEAT_ENERGY_TOTAL,)),
     _heat_energy("heat_energy_heating", DAP_HEAT_ENERGY_HEATING, _sum),
-    _heat_energy("heat_energy_warm_water", (DAP_HEAT_ENERGY_WARM_WATER,)),
+    *(_warm_water_heat_energy(ww) for ww in WARM_WATER_CIRCUITS),
     _heat_energy("heat_energy_cooling", (DAP_HEAT_ENERGY_COOLING,)),
     _temperature("outdoor_temperature", DAP_OUTDOOR_TEMPERATURE, enabled=False),
     _temperature("flow_temperature", DAP_FLOW_TEMPERATURE, enabled=False),
