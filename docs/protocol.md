@@ -6,13 +6,19 @@ The implementation is in [`api.py`](../custom_components/greenline_lwse_v/api.py
 
 ## Connection
 
-1. **Serial number:** `GET http://<host>/serial.html` (port 80) returns the controller's serial number as plain text. The integration uses it as the unique ID of the device and to detect a different controller at the same address.
+1. **Serial number:** `GET http://<host>/serial.html` (port 80) returns the controller's serial number as plain text. The integration strips surrounding whitespace and uses it as the unique ID of the device. An empty response or an HTTP error fails the connection attempt.
 2. **WebSocket:** connect to `ws://<host>:3118/`.
-3. **Handshake:** send the frame `#serial?<serial>\n`.
+3. **Handshake:** send the frame `#serial?<serial>\n`. The controller does not reply to it.
 4. **Login:** send the `login` command (see below) and wait for its reply.
-5. **Subscribe:** send `addHotlink` for each data point.
+5. **Circuit lists:** when the integration loads (at Home Assistant start or after a reload), it requests the circuit lists with `getListFunctions` before any subscription; not on reconnects.
+6. **Subscribe:** send `addHotlink` for each data point.
 
-The connection stays open; the controller pushes changed values. The integration uses a WebSocket heartbeat of 30 seconds and reconnects after 30 seconds if the connection is lost.
+The connection stays open; the controller pushes changed values. In the integration:
+
+- Each request that expects a reply (serial number, login, circuit list) times out after 10 seconds; a timeout counts as a connection error.
+- The integration sends WebSocket pings every 30 seconds (a WebSocket-level heartbeat, not a protocol message).
+- After a connection error, it reconnects after 30 seconds, fetches the serial number again, logs in, and repeats all subscriptions. If the serial number has changed, it does not log in and keeps retrying, because a different controller answers at the address.
+- A refused login stops the reconnects; Home Assistant then asks the user to reauthenticate.
 
 ## Frames
 
@@ -21,20 +27,24 @@ Each WebSocket text message holds exactly one frame, terminated by `\n`. The con
 - From the client to the controller: `#` followed by a JSON object.
 - From the controller to the client: `@` followed by a JSON object.
 
-Every JSON object has a `command` field; requests carry their arguments in `parameter`.
+Every JSON object has a `command` field; requests carry their arguments in `parameter`. Replies repeat the command and usually its `parameter`.
+
+The integration accepts `#` and `@` from the controller and ignores messages it cannot parse, binary messages, and commands it does not handle. A closed or failed WebSocket counts as a connection error.
 
 ## Data points
 
 Values are addressed by data points (DAP) of the form `a.b.c.d`:
 
-| Part | Meaning                                                                           |
-| ---- | --------------------------------------------------------------------------------- |
-| `a`  | Area: apparently `0` for system settings of the controller, `1` for the heat pump |
-| `b`  | Function group, e.g. `100` heating circuits, `101` warm-water circuits            |
-| `c`  | Function within the group, e.g. the circuit number; `0` if the group has only one |
-| `d`  | Variable of the function                                                          |
+| Part | Meaning                                                                                          |
+| ---- | ------------------------------------------------------------------------------------------------ |
+| `a`  | Unit (`unitId`): apparently `0` for system settings of the controller, `1` for the heat pump     |
+| `b`  | Function group (`functiongroupId`), e.g. `100` heating circuits, `101` warm-water circuits       |
+| `c`  | Function within the group (`functionId`), e.g. the circuit number; `0` if the group has only one |
+| `d`  | Variable of the function (`variableId`)                                                          |
 
-All values are transmitted as strings, also numbers (e.g. `"21.5"`). `---` means that there is no value, for example a temperature without a connected sensor.
+The field names in brackets are those the controller uses in `HLVal` and `getListFunctions` replies.
+
+All values are transmitted as strings, also numbers (e.g. `"21.5"`). `---` means that there is no value, for example a temperature without a connected sensor. The integration parses numbers as integers or, failing that, as decimal numbers; any other text counts as no value. It writes numbers in the same format, e.g. `"21.5"`.
 
 ## Commands
 
@@ -44,7 +54,7 @@ All values are transmitted as strings, also numbers (e.g. `"21.5"`). `---` means
 { "command": "login", "parameter": { "username": "…", "password": "…" } }
 ```
 
-Reply on success, for example: `{"command": "login", "userId": 3}`. If the reply contains an `error` field, whatever its type or content, the login failed; the web app treats it the same way.
+Reply on success, for example: `{"command": "login", "userId": 3}`. If the reply contains an `error` field with any value other than `null`, the login failed; the web app treats it the same way.
 
 The controller can get into a state in which it refuses every login, for all users, until the heat pump is restarted.
 
@@ -54,14 +64,37 @@ The controller can get into a state in which it refuses every login, for all use
 { "command": "addHotlink", "parameter": { "dap": "1.100.1.5" } }
 ```
 
-The controller sends the current value and, from then on, every change as `HLVal`:
+The controller first acknowledges the subscription:
 
 ```json
-{ "command": "HLVal", "values": [{ "path": "1.100.1.5", "result": "21.5" }] }
+{ "command": "addHotlink", "parameter": { "dap": "1.100.1.5" }, "retval": 0 }
 ```
 
+It then sends the current value and, from then on, every change as `HLVal`. One `HLVal` can contain several values:
+
+```json
+{
+  "command": "HLVal",
+  "values": [
+    {
+      "dap": {
+        "functionId": 1,
+        "functiongroupId": 100,
+        "unitId": 1,
+        "variableId": 5
+      },
+      "path": "1.100.1.5",
+      "result": "21.5",
+      "type": 6
+    }
+  ]
+}
+```
+
+The integration ignores the acknowledgement and uses only `path` and `result` of each value; entries whose `result` is not a string are skipped. The meaning of `type` is unknown; it differs between data points.
+
 - There is no command to cancel a subscription; subscriptions end with the connection. The integration therefore only subscribes to the data points of enabled entities.
-- The controller sometimes acknowledges a subscription without ever sending the value. The controller accepts repeated subscriptions to the same data point, so the integration repeats subscriptions without a value, first after 15 seconds and then with doubling intervals up to five minutes.
+- The controller sometimes acknowledges a subscription without ever sending the value. The controller accepts repeated subscriptions to the same data point, so the integration repeats subscriptions without a value, first after 15 seconds and then with doubling intervals up to five minutes. Once all values have arrived, the interval starts at 15 seconds again.
 - The controller sends no values for data points that the logged-in user may not access, for example circuits the user is not allowed to see.
 
 ### `setVMValue` (write)
@@ -94,8 +127,9 @@ Reply:
 }
 ```
 
-- List `1` contains the heating circuits (function group `100`), list `2` the warm-water circuits (function group `101`). `functionId` is the circuit number.
-- `retval` other than `0` means the request failed.
+- List `1` contains the heating circuits (function group `100`), list `2` the warm-water circuits (function group `101`). `functionId` is the circuit number. The meaning of `type: 2` is unknown; the value is taken from the web app.
+- The integration matches the reply to the request by `parameter.listId`. A `retval` other than `0` or a missing `listfunctions` list means the request failed. Entries without integer `functiongroupId` and `functionId` are skipped; `unitId` is ignored.
+- If a request fails or reports no circuit of a kind, the integration enables circuit 1 of that kind.
 - The lists contain the circuits that the **logged-in user may access**, not the installed circuits. A user without restrictions, such as the expert (installer) user, gets all six heating and both warm-water circuits. The web app uses these lists to decide which circuits its dashboard shows.
 - Circuits that are not installed but that the user may access send default values, for example heating off and setpoints of 21.0 and 19.0 °C, and `---` as the current temperature.
 
@@ -107,13 +141,13 @@ Reply:
 | -------- | ---------------------------------- | -------------------------- | ------- |
 | 2        | Heating enabled                    | `0`, `1`                   | Yes     |
 | 3        | Heating active                     | `0`, `1`                   | No      |
-| 5        | Target room temperature            | °C                         | Yes     |
+| 5        | Target room temperature            | °C, web app limit 0–40     | Yes     |
 | 6        | Reduced (setback) room temperature | °C, web app limit 0–40     | Yes     |
 | 100      | Current room temperature           | °C, `---` without a sensor | No      |
 | 201      | Cooling enabled                    | `0`, `1`                   | Yes     |
 | 202      | Cooling active                     | `0`, `1`                   | No      |
 
-The HVAC mode of a climate entity is the combination of heating enabled and cooling enabled: off (`0`, `0`), heat (`1`, `0`), cool (`0`, `1`), and heat/cool (`1`, `1`).
+The HVAC mode of a climate entity is the combination of heating enabled and cooling enabled: off (`0`, `0`), heat (`1`, `0`), cool (`0`, `1`), and heat/cool (`1`, `1`). Any other combination, or a missing flag, gives an unknown mode. To change the mode, the integration writes the two flags one after the other, heating first. The current action is heating if heating is active (variable 3), otherwise cooling if cooling is active (variable 202), otherwise idle.
 
 ### Warm-water circuits: `1.101.<n>.<variable>`, n = 1–2
 
@@ -133,7 +167,7 @@ The HVAC mode of a climate entity is the combination of heating enabled and cool
 | `1.180.1.103`                            | Heat output                                  | W                                                                                                             |
 | `1.180.1.150`                            | Flow rate of the heat meter                  | L/min                                                                                                         |
 | `1.180.1.50`                             | Produced heat energy, total                  | kWh                                                                                                           |
-| `1.180.1.51`, `1.180.1.52`, `1.180.1.53` | Produced heat energy for heating, per band   | kWh; the integration reports their sum                                                                        |
+| `1.180.1.51`, `1.180.1.52`, `1.180.1.53` | Produced heat energy for heating, per band   | kWh; the integration reports their sum, or no value if one is missing                                         |
 | `1.180.1.54`, `1.180.1.58`               | Produced heat energy for warm water, cooling | kWh                                                                                                           |
 | `1.180.0.43`                             | Compressor starts                            | Count                                                                                                         |
 | `1.180.0.37`, `1.180.0.41`               | Compressor and backup heater operating hours | h                                                                                                             |
