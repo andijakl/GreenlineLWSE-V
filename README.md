@@ -107,6 +107,7 @@ Circuit detection only decides which entities are enabled when they are first cr
 ## Troubleshooting
 
 - **Values stay unknown:** the controller sometimes accepts a subscription without sending the current value. The integration asks again automatically, with growing intervals of up to five minutes. Entities of circuits the controller does not have always stay unknown.
+- **Login refused although the credentials are correct:** the controller can get into a state in which it refuses every login, for all users of its web interface. Home Assistant then asks you to reauthenticate. Try to log in to the controller's web interface in a browser: if that fails as well, restart the heat pump. Afterwards, complete the reauthentication with the same credentials, or reload the integration.
 - **Wrong circuits enabled:** download the diagnostics (integration entry → three-dot menu → **Download diagnostics**). The `circuit_reports` section shows which circuits the controller reported. Please attach the file when you open an issue.
 - **Debug logging:** enable **Debug logging** on the integration page, reproduce the problem, and disable it again to download the log. Alternatively, add this to `configuration.yaml`:
 
