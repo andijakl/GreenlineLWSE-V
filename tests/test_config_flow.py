@@ -44,7 +44,7 @@ async def test_form_creates_entry_from_web_interface_url(
     await hass.async_block_till_done()
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "NIBE Greenline LWSE-V"
+    assert result["title"] == "NIBE Greenline"
     assert result["data"] == USER_INPUT
     assert result["result"].unique_id == TEST_DEVICE_ID
     assert fake_controller.login_count == 1
@@ -159,3 +159,59 @@ async def test_reauth_flow(
     assert result["reason"] == "reauth_successful"
     assert mock_config_entry.data[CONF_PASSWORD] == "new-password"
     assert mock_setup_entry.call_count == 1
+
+
+async def test_reconfigure_flow(
+    hass: HomeAssistant,
+    fake_controller: FakeController,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test changing the credentials without removing the integration."""
+    mock_config_entry.add_to_hass(hass)
+    fake_controller.password = "new-password"
+
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+    suggested = {
+        str(key): key.description["suggested_value"]
+        for key in result["data_schema"].schema
+        if key.description
+    }
+    assert suggested == {CONF_HOST: TEST_HOST, CONF_USERNAME: TEST_USERNAME}
+
+    fake_controller.serial = "999999999999999"
+    new_input = {**USER_INPUT, CONF_PASSWORD: "new-password"}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], new_input
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "wrong_device"}
+
+    fake_controller.serial = TEST_DEVICE_ID
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**new_input, CONF_HOST: f"http://{TEST_HOST}/"}
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert mock_config_entry.data == new_input
+
+
+async def test_reconfigure_controller_offline(
+    hass: HomeAssistant,
+    fake_controller: FakeController,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test an unreachable address keeps the form open."""
+    mock_config_entry.add_to_hass(hass)
+    await fake_controller.stop()
+
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USER_INPUT
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}

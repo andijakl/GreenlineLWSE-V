@@ -1,26 +1,50 @@
 """Constants for the Greenline LWSE-V integration."""
 
+from dataclasses import dataclass
+
 DOMAIN = "greenline_lwse_v"
 
-MANUFACTURER = "NIBE"
-MODEL = "Greenline LWSE-V"
+MANUFACTURER = "NIBE (KNV)"
+# The controller does not report the heat pump model, so the device shows the
+# controller family instead of a specific model.
+MODEL = "Greenline (MControl2 controller)"
+DEVICE_NAME = "Greenline"
 
 PORT = 3118
 
-_HK_ID = 1
-_WW_ID = 1
 
-DAP_HK_HEATING_ENABLED = f"1.100.{_HK_ID}.2"
-DAP_HK_HEATING_ACTIVE = f"1.100.{_HK_ID}.3"
-DAP_HK_TARGET_TEMPERATURE = f"1.100.{_HK_ID}.5"
-DAP_HK_TARGET_TEMPERATURE_REDUCED = f"1.100.{_HK_ID}.6"
-DAP_HK_CURRENT_TEMPERATURE = f"1.100.{_HK_ID}.100"
-DAP_HK_COOLING_ENABLED = f"1.100.{_HK_ID}.201"
-DAP_HK_COOLING_ACTIVE = f"1.100.{_HK_ID}.202"
+@dataclass(frozen=True, order=True)
+class Circuit:
+    """A heating or warm-water circuit; the controller numbers each kind from 1."""
 
-DAP_WW_TARGET_TEMPERATURE = f"1.101.{_WW_ID}.5"
-DAP_WW_TARGET_TEMPERATURE_REDUCED = f"1.101.{_WW_ID}.6"
-DAP_WW_CURRENT_TEMPERATURE = f"1.101.{_WW_ID}.20"
+    function_group: int
+    number: int
+
+    def dap(self, variable: int) -> str:
+        """Return the data point of a circuit variable."""
+        return f"1.{self.function_group}.{self.number}.{variable}"
+
+
+HEATING_CIRCUIT_GROUP = 100
+WARM_WATER_CIRCUIT_GROUP = 101
+# Circuit slots offered by the controller (HK1-HK6, Warmwasser 1-2).
+HEATING_CIRCUITS = tuple(Circuit(HEATING_CIRCUIT_GROUP, n) for n in range(1, 7))
+WARM_WATER_CIRCUITS = tuple(Circuit(WARM_WATER_CIRCUIT_GROUP, n) for n in range(1, 3))
+# Controller lists of the circuits the logged-in user can access.
+HEATING_CIRCUIT_LIST = 1
+WARM_WATER_CIRCUIT_LIST = 2
+
+HK_HEATING_ENABLED = 2
+HK_HEATING_ACTIVE = 3
+HK_TARGET_TEMPERATURE = 5
+HK_TARGET_TEMPERATURE_REDUCED = 6
+HK_CURRENT_TEMPERATURE = 100
+HK_COOLING_ENABLED = 201
+HK_COOLING_ACTIVE = 202
+
+WW_TARGET_TEMPERATURE = 5
+WW_TARGET_TEMPERATURE_REDUCED = 6
+WW_CURRENT_TEMPERATURE = 20
 
 # Heat pump status, heat meter, and temperatures; readable without expert rights.
 DAP_HEAT_PUMP_STATE = "1.120.0.2"

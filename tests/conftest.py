@@ -20,19 +20,21 @@ from custom_components.greenline_lwse_v.const import (
     DAP_HEAT_OUTPUT,
     DAP_HEAT_PUMP_STATE,
     DAP_HEATING_MODE,
-    DAP_HK_COOLING_ACTIVE,
-    DAP_HK_COOLING_ENABLED,
-    DAP_HK_CURRENT_TEMPERATURE,
-    DAP_HK_HEATING_ACTIVE,
-    DAP_HK_HEATING_ENABLED,
-    DAP_HK_TARGET_TEMPERATURE,
-    DAP_HK_TARGET_TEMPERATURE_REDUCED,
     DAP_OUTDOOR_TEMPERATURE,
     DAP_RETURN_TEMPERATURE,
-    DAP_WW_CURRENT_TEMPERATURE,
-    DAP_WW_TARGET_TEMPERATURE,
-    DAP_WW_TARGET_TEMPERATURE_REDUCED,
     DOMAIN,
+    HEATING_CIRCUITS,
+    HK_COOLING_ACTIVE,
+    HK_COOLING_ENABLED,
+    HK_CURRENT_TEMPERATURE,
+    HK_HEATING_ACTIVE,
+    HK_HEATING_ENABLED,
+    HK_TARGET_TEMPERATURE,
+    HK_TARGET_TEMPERATURE_REDUCED,
+    WARM_WATER_CIRCUITS,
+    WW_CURRENT_TEMPERATURE,
+    WW_TARGET_TEMPERATURE,
+    WW_TARGET_TEMPERATURE_REDUCED,
 )
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
@@ -50,6 +52,19 @@ TEST_HOST = CONTROLLER_HOST
 TEST_USERNAME = "homeassistant"
 TEST_PASSWORD = "test-password"
 TEST_DEVICE_ID = "120617430000044"
+
+HK1, HK2 = HEATING_CIRCUITS[:2]
+WW1, WW2 = WARM_WATER_CIRCUITS
+DAP_HK_HEATING_ENABLED = HK1.dap(HK_HEATING_ENABLED)
+DAP_HK_HEATING_ACTIVE = HK1.dap(HK_HEATING_ACTIVE)
+DAP_HK_TARGET_TEMPERATURE = HK1.dap(HK_TARGET_TEMPERATURE)
+DAP_HK_TARGET_TEMPERATURE_REDUCED = HK1.dap(HK_TARGET_TEMPERATURE_REDUCED)
+DAP_HK_CURRENT_TEMPERATURE = HK1.dap(HK_CURRENT_TEMPERATURE)
+DAP_HK_COOLING_ENABLED = HK1.dap(HK_COOLING_ENABLED)
+DAP_HK_COOLING_ACTIVE = HK1.dap(HK_COOLING_ACTIVE)
+DAP_WW_TARGET_TEMPERATURE = WW1.dap(WW_TARGET_TEMPERATURE)
+DAP_WW_TARGET_TEMPERATURE_REDUCED = WW1.dap(WW_TARGET_TEMPERATURE_REDUCED)
+DAP_WW_CURRENT_TEMPERATURE = WW1.dap(WW_CURRENT_TEMPERATURE)
 
 TEST_DATA = {
     DAP_HK_HEATING_ENABLED: "1",
@@ -170,7 +185,7 @@ async def controller_session(
             return_value=session,
         ),
         patch("custom_components.greenline_lwse_v.api.RECONNECT_DELAY", 0.05),
-        patch("custom_components.greenline_lwse_v.api.LOGIN_TIMEOUT", 1),
+        patch("custom_components.greenline_lwse_v.api.RESPONSE_TIMEOUT", 1),
         patch("custom_components.greenline_lwse_v.api.VALUE_RETRY_DELAY", 0.05),
         patch("custom_components.greenline_lwse_v.api.VALUE_RETRY_MAX_DELAY", 0.2),
     ):
@@ -200,14 +215,18 @@ def _cancel_closed_websocket_heartbeats(hass: HomeAssistant) -> None:
 async def loaded_entry(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
+    fake_controller: FakeController,
     controller_session: aiohttp.ClientSession,
 ) -> MockConfigEntry:
-    """Set up the integration against the fake controller with all values received."""
+    """Set up the integration against the fake controller with all values received.
+
+    Data points of circuits the controller does not have never get a value.
+    """
     mock_config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
     coordinator = mock_config_entry.runtime_data
-    subscriptions = coordinator.client.subscriptions
+    subscriptions = coordinator.client.subscriptions & fake_controller.values.keys()
     assert subscriptions
     await wait_for(lambda: subscriptions <= coordinator.data.keys())
     await hass.async_block_till_done()

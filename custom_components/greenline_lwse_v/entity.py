@@ -8,7 +8,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import GreenlineLWSEConnectionError
-from .const import DOMAIN, MANUFACTURER, MODEL
+from .const import DEVICE_NAME, DOMAIN, MANUFACTURER, MODEL, Circuit
 from .coordinator import GreenlineLWSECoordinator
 
 
@@ -27,6 +27,13 @@ def parse_number(value: str | None) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def warm_water_key(circuit: Circuit, name: str) -> str:
+    """Return the entity key of a warm-water value; circuit 1 keeps its original key."""
+    if circuit.number == 1:
+        return f"warm_water_{name}"
+    return f"warm_water_{circuit.number}_{name}"
+
+
 class GreenlineLWSEEntity(CoordinatorEntity[GreenlineLWSECoordinator]):
     """Base entity for the Greenline device tracked by an entry."""
 
@@ -34,15 +41,22 @@ class GreenlineLWSEEntity(CoordinatorEntity[GreenlineLWSECoordinator]):
     # Data points shown by the entity; subscribed only while the entity is enabled.
     _daps: tuple[str, ...] = ()
 
-    def __init__(self, coordinator: GreenlineLWSECoordinator, unique_id: str) -> None:
-        """Initialize the entity."""
+    def __init__(
+        self,
+        coordinator: GreenlineLWSECoordinator,
+        unique_id: str,
+        circuit: Circuit | None = None,
+    ) -> None:
+        """Initialize the entity, enabled by default if its circuit exists."""
         super().__init__(coordinator)
         self._attr_unique_id = unique_id
+        if circuit is not None:
+            self._attr_entity_registry_enabled_default = circuit in coordinator.circuits
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, coordinator.device_id)},
             manufacturer=MANUFACTURER,
             model=MODEL,
-            name="Greenline LWSE-V",
+            name=DEVICE_NAME,
             serial_number=coordinator.device_id,
         )
 

@@ -1,7 +1,7 @@
 """Sensor platform for the Greenline LWSE-V integration."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import override
 
 from homeassistant.components.sensor import (
@@ -37,10 +37,12 @@ from .const import (
     DAP_HEATING_MODE,
     DAP_OUTDOOR_TEMPERATURE,
     DAP_RETURN_TEMPERATURE,
-    DAP_WW_CURRENT_TEMPERATURE,
+    WARM_WATER_CIRCUITS,
+    WW_CURRENT_TEMPERATURE,
+    Circuit,
 )
 from .coordinator import GreenlineLWSEConfigEntry, GreenlineLWSECoordinator
-from .entity import GreenlineLWSEEntity, parse_number
+from .entity import GreenlineLWSEEntity, parse_number, warm_water_key
 
 PARALLEL_UPDATES = 0
 
@@ -105,6 +107,7 @@ class GreenlineLWSESensorEntityDescription(SensorEntityDescription):
 
     daps: tuple[str, ...]
     value_fn: ValueFn = _number
+    circuit: Circuit | None = None
 
 
 def _temperature(
@@ -118,6 +121,15 @@ def _temperature(
         state_class=SensorStateClass.MEASUREMENT,
         entity_registry_enabled_default=enabled,
         daps=(dap,),
+    )
+
+
+def _warm_water_temperature(ww: Circuit) -> GreenlineLWSESensorEntityDescription:
+    return replace(
+        _temperature(warm_water_key(ww, "temperature"), ww.dap(WW_CURRENT_TEMPERATURE)),
+        translation_key="warm_water_temperature",
+        translation_placeholders={"circuit": str(ww.number)},
+        circuit=ww,
     )
 
 
@@ -152,7 +164,7 @@ def _operating_hours(key: str, dap: str) -> GreenlineLWSESensorEntityDescription
 # Entities that are rarely needed are disabled by default; the controller only
 # receives subscriptions for enabled entities.
 SENSOR_DESCRIPTIONS: tuple[GreenlineLWSESensorEntityDescription, ...] = (
-    _temperature("warm_water_temperature", DAP_WW_CURRENT_TEMPERATURE),
+    *(_warm_water_temperature(ww) for ww in WARM_WATER_CIRCUITS),
     GreenlineLWSESensorEntityDescription(
         key="heat_pump_state",
         translation_key="heat_pump_state",
@@ -166,6 +178,7 @@ SENSOR_DESCRIPTIONS: tuple[GreenlineLWSESensorEntityDescription, ...] = (
         translation_key="heating_mode",
         device_class=SensorDeviceClass.ENUM,
         options=list(HEATING_MODES.values()),
+        entity_registry_enabled_default=False,
         daps=(DAP_HEATING_MODE,),
         value_fn=_option(HEATING_MODES),
     ),
@@ -231,7 +244,11 @@ class GreenlineLWSESensor(GreenlineLWSEEntity, SensorEntity):
         description: GreenlineLWSESensorEntityDescription,
     ) -> None:
         """Initialize the sensor."""
-        super().__init__(coordinator, f"{coordinator.device_id}_{description.key}")
+        super().__init__(
+            coordinator,
+            f"{coordinator.device_id}_{description.key}",
+            description.circuit,
+        )
         self.entity_description = description
         self._daps = description.daps
 

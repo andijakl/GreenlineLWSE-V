@@ -76,7 +76,7 @@ class GreenlineLWSEConfigFlow(ConfigFlow, domain=DOMAIN):
                     await self.async_set_unique_id(device_id)
                     self._abort_if_unique_id_configured()
                     return self.async_create_entry(
-                        title="NIBE Greenline LWSE-V", data=user_input
+                        title="NIBE Greenline", data=user_input
                     )
                 reauth_entry = self._get_reauth_entry()
                 if device_id == reauth_entry.unique_id:
@@ -85,20 +85,53 @@ class GreenlineLWSEConfigFlow(ConfigFlow, domain=DOMAIN):
                     )
                 errors["base"] = "wrong_device"
 
-        schema = self.add_suggested_values_to_schema(
-            STEP_USER_DATA_SCHEMA,
-            user_input
-            or (
-                self._get_reauth_entry().data if self.source == SOURCE_REAUTH else None
-            ),
+        existing = (
+            self._get_reauth_entry().data if self.source == SOURCE_REAUTH else None
         )
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+        return self._async_show_connection_form("user", user_input or existing, errors)
 
     async def async_step_reauth(
         self, entry_data: Mapping[str, Any]
     ) -> ConfigFlowResult:
         """Handle reauthentication."""
         return await self.async_step_user()
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the address or credentials of the configured controller."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                device_id = await self._async_validate(user_input)
+            except _ValidationError as err:
+                errors["base"] = err.reason
+            else:
+                if device_id == entry.unique_id:
+                    return self.async_update_reload_and_abort(entry, data=user_input)
+                errors["base"] = "wrong_device"
+        return self._async_show_connection_form(
+            "reconfigure", user_input or entry.data, errors
+        )
+
+    def _async_show_connection_form(
+        self,
+        step_id: str,
+        values: Mapping[str, Any] | None,
+        errors: dict[str, str],
+    ) -> ConfigFlowResult:
+        """Show the connection form, pre-filled except for the password."""
+        suggested = {
+            key: value for key, value in (values or {}).items() if key != CONF_PASSWORD
+        }
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=self.add_suggested_values_to_schema(
+                STEP_USER_DATA_SCHEMA, suggested
+            ),
+            errors=errors,
+        )
 
     async def _async_validate(self, user_input: dict[str, Any]) -> str:
         """Validate user input and return the controller serial."""
@@ -113,7 +146,7 @@ class GreenlineLWSEConfigFlow(ConfigFlow, domain=DOMAIN):
             raise _ValidationError("invalid_auth") from err
         except GreenlineLWSEConnectionError as err:
             _LOGGER.warning(
-                "Could not connect to Greenline LWSE-V at %s: %s",
+                "Could not connect to the Greenline controller at %s: %s",
                 user_input[CONF_HOST],
                 err,
             )

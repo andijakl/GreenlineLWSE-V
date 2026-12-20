@@ -2,11 +2,6 @@
 
 import pytest
 
-from custom_components.greenline_lwse_v.const import (
-    DAP_HK_TARGET_TEMPERATURE_REDUCED,
-    DAP_WW_TARGET_TEMPERATURE,
-    DAP_WW_TARGET_TEMPERATURE_REDUCED,
-)
 from homeassistant.components.number import (
     ATTR_MAX,
     ATTR_MIN,
@@ -19,11 +14,16 @@ from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 
+from .conftest import (
+    DAP_HK_TARGET_TEMPERATURE_REDUCED,
+    DAP_WW_TARGET_TEMPERATURE,
+    DAP_WW_TARGET_TEMPERATURE_REDUCED,
+)
 from .fake_controller import FakeController, wait_for
 
-HK_REDUCED = "number.greenline_lwse_v_reduced_room_temperature"
-WW_TARGET = "number.greenline_lwse_v_warm_water_target_temperature"
-WW_REDUCED = "number.greenline_lwse_v_warm_water_reduced_temperature"
+HK_REDUCED = "number.greenline_heating_circuit_1_reduced_room_temperature"
+WW_TARGET = "number.greenline_warm_water_1_target_temperature"
+WW_REDUCED = "number.greenline_warm_water_1_reduced_temperature"
 
 
 @pytest.mark.parametrize(

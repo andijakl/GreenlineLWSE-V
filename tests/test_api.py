@@ -11,6 +11,7 @@ from custom_components.greenline_lwse_v.api import (
     GreenlineLWSEAuthError,
     GreenlineLWSEClient,
     GreenlineLWSEConnectionError,
+    GreenlineLWSEError,
 )
 
 from .conftest import TEST_DEVICE_ID, TEST_PASSWORD, TEST_USERNAME
@@ -349,3 +350,74 @@ async def test_subscriptions_while_disconnected_are_sent_on_connect(
     await wait_for(lambda: fake_controller.commands("addHotlink"))
     assert fake_controller.commands("addHotlink") == [{"dap": TARGET}]
     await client.async_disconnect()
+
+
+async def test_list_functions_report_the_circuits(
+    client: GreenlineLWSEClient, fake_controller: FakeController, recorder: Recorder
+) -> None:
+    """Test reading the circuits the user can access, as the web dashboard does."""
+    fake_controller.circuits = [(100, 1), (100, 3), (101, 2)]
+    await client.async_connect()
+    await client.async_subscribe(TARGET)
+
+    assert await client.async_get_list_functions(1) == [(100, 1), (100, 3)]
+    assert await client.async_get_list_functions(2) == [(101, 2)]
+    # Values pushed while waiting for the reply are not lost.
+    assert recorder.values[TARGET] == "21.0"
+    await client.async_disconnect()
+
+
+async def test_list_functions_skip_malformed_entries(
+    client: GreenlineLWSEClient, fake_controller: FakeController
+) -> None:
+    """Test unexpected list entries and replies to other lists are ignored."""
+    fake_controller.answer_list_functions = False
+    await client.async_connect()
+    request = asyncio.create_task(client.async_get_list_functions(1))
+    await wait_for(lambda: fake_controller.commands("getListFunctions"))
+
+    reply = '@{"command":"getListFunctions","parameter":{"listId":%d,"type":2},"result":{"listfunctions":%s},"retval":0}\n'
+    await fake_controller.send_raw(
+        reply % (2, '[{"functionId":1,"functiongroupId":101}]')
+    )
+    await fake_controller.send_raw(
+        reply % (1, '[{"functionId":2,"functiongroupId":100},{"functionId":"3"},7]')
+    )
+
+    assert await request == [(100, 2)]
+    await client.async_disconnect()
+
+
+async def test_rejected_list_request_raises(
+    client: GreenlineLWSEClient, fake_controller: FakeController
+) -> None:
+    """Test a failed list request is reported without dropping the connection."""
+    fake_controller.rejected_lists = {1}
+    await client.async_connect()
+
+    with pytest.raises(GreenlineLWSEError, match="rejected") as err:
+        await client.async_get_list_functions(1)
+
+    assert not isinstance(err.value, GreenlineLWSEConnectionError)
+    assert fake_controller.connection_count == 1
+    await client.async_disconnect()
+
+
+async def test_unanswered_list_request_times_out(
+    client: GreenlineLWSEClient, fake_controller: FakeController
+) -> None:
+    """Test a list request the controller ignores does not hang setup."""
+    fake_controller.answer_list_functions = False
+    await client.async_connect()
+
+    with pytest.raises(GreenlineLWSEConnectionError, match="Timed out"):
+        await client.async_get_list_functions(1)
+    await client.async_disconnect()
+
+
+async def test_list_request_without_connection_raises(
+    client: GreenlineLWSEClient,
+) -> None:
+    """Test a list request before connecting fails cleanly."""
+    with pytest.raises(GreenlineLWSEConnectionError, match="Not connected"):
+        await client.async_get_list_functions(1)
