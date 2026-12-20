@@ -99,6 +99,9 @@ To use a circuit that is disabled:
 
 Entities of a circuit the controller does not have stay "unknown", because the controller sends no values for them.
 
+> [!IMPORTANT]
+> Set up the integration with a normal user of the controller web interface, not with the expert (installer) user. The controller reports the circuits that the logged-in user may access: a normal user sees the circuits of the installation, while the expert user always sees all six heating and both warm-water circuits, so all of their entities would be enabled.
+
 Circuit detection only decides which entities are enabled when they are first created.
 
 > [!NOTE]
