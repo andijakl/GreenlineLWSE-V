@@ -26,7 +26,7 @@ If all of this applies, the integration very likely works. Please open an issue 
 
 - Local push updates through a persistent WebSocket connection; no polling.
 - Automatic recovery after transport failures, with subscriptions restored after reconnecting.
-- Up to six heating circuits (HK1–HK6) and two warm-water circuits (WW1–WW2). During setup the integration asks the controller which circuits are in use and enables their entities.
+- Up to six heating circuits (HK1–HK6) and two warm-water circuits (WW1–WW2). During setup the integration enables the entities of the circuits that the controller user may access.
 - A `climate` entity per heating circuit for current/target temperature and `off`, `heat`, `cool`, and `heat_cool` modes.
 - `number` entities for each heating circuit's reduced (economy/setback) room temperature and each warm-water circuit's target and reduced temperatures.
 - Sensors for the heat pump operating state (e.g. heating, warm water, defrosting, restart delay) and heating mode.
@@ -89,7 +89,7 @@ All values are readable with a regular (non-expert) user of the controller web i
 
 ### Heating and warm-water circuits
 
-The integration creates entities for all heating circuits (HK1–HK6) and warm-water circuits (WW1–WW2) that the controller supports. When it is set up, it asks the controller which circuits are in use (the same list the controller's web dashboard shows for your user) and enables only their entities. The entities of all other circuits are disabled by default. If the controller does not answer, or reports no circuit of a kind, circuit 1 of that kind is enabled, and a warning is logged.
+The integration creates entities for all heating circuits (HK1–HK6) and warm-water circuits (WW1–WW2) that the controller supports. When it is set up, it asks the controller which circuits the logged-in user may access (the same circuits the controller's web dashboard shows for that user) and enables only their entities. The entities of all other circuits are disabled by default. If the controller does not answer, or reports no circuit of a kind, circuit 1 of that kind is enabled, and a warning is logged.
 
 To use a circuit that is disabled:
 
@@ -97,10 +97,10 @@ To use a circuit that is disabled:
 2. Under **Controls**, **Sensors**, or **Diagnostic**, select **+N disabled entities**.
 3. Select each entity of the circuit, e.g. _Warm water 2 target temperature_, open its settings (gear icon), and turn on **Enabled**.
 
-Entities of a circuit the controller does not have stay "unknown", because the controller sends no values for them.
-
 > [!IMPORTANT]
-> Set up the integration with a normal user of the controller web interface, not with the expert (installer) user. The controller reports the circuits that the logged-in user may access: a normal user sees the circuits of the installation, while the expert user always sees all six heating and both warm-water circuits, so all of their entities would be enabled.
+> The controller does not report which circuits are actually installed, only which ones the user may access. A user without restrictions, such as the expert (installer) user, sees all six heating and both warm-water circuits, so all of their entities would be enabled. Create a separate normal user for Home Assistant in the controller's web interface and allow it only the circuits your heat pump uses. If you restrict the user later, delete and re-add the integration, or enable and disable the entities by hand.
+
+Entities of a circuit that is not installed show the controller's default values, for example a heating circuit that is off with default setpoints. Entities of a circuit the user may not access stay "unknown".
 
 Circuit detection only decides which entities are enabled when they are first created.
 
@@ -109,9 +109,9 @@ Circuit detection only decides which entities are enabled when they are first cr
 
 ## Troubleshooting
 
-- **Values stay unknown:** the controller sometimes accepts a subscription without sending the current value. The integration asks again automatically, with growing intervals of up to five minutes. Entities of circuits the controller does not have always stay unknown.
+- **Values stay unknown:** the controller sometimes accepts a subscription without sending the current value. The integration asks again automatically, with growing intervals of up to five minutes. Entities of circuits the controller user may not access always stay unknown.
 - **Login refused although the credentials are correct:** the controller can get into a state in which it refuses every login, for all users of its web interface. Home Assistant then asks you to reauthenticate. Try to log in to the controller's web interface in a browser: if that fails as well, restart the heat pump. Afterwards, complete the reauthentication with the same credentials, or reload the integration.
-- **Wrong circuits enabled:** download the diagnostics (integration entry → three-dot menu → **Download diagnostics**). The `circuit_reports` section shows which circuits the controller reported. Please attach the file when you open an issue.
+- **Wrong circuits enabled:** download the diagnostics (integration entry → three-dot menu → **Download diagnostics**). The `circuit_reports` section shows which circuits the controller reported for the user. If it lists all circuits, restrict the user's circuits in the controller's web interface (see [Heating and warm-water circuits](#heating-and-warm-water-circuits)). Please attach the file when you open an issue.
 - **Debug logging:** enable **Debug logging** on the integration page, reproduce the problem, and disable it again to download the log. Alternatively, add this to `configuration.yaml`:
 
   ```yaml

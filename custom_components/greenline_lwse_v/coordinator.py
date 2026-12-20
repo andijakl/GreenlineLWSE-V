@@ -80,9 +80,11 @@ class GreenlineLWSECoordinator(DataUpdateCoordinator[dict[str, str]]):
             _LOGGER.debug("Connection lost while subscribing; retrying on reconnect")
 
     async def _async_detect_circuits(self) -> frozenset[Circuit]:
-        """Ask the controller which heating and warm-water circuits it uses.
+        """Ask the controller which circuits the logged-in user may access.
 
-        Circuit 1 of a kind is used if the controller reports none of that kind.
+        The controller does not report which circuits are installed, so users
+        restrict the Home Assistant user to theirs. Circuit 1 of a kind is used
+        if the controller reports none of that kind.
         """
         circuits: set[Circuit] = set()
         for list_id, known, kind in _CIRCUIT_LISTS:
@@ -104,7 +106,7 @@ class GreenlineLWSECoordinator(DataUpdateCoordinator[dict[str, str]]):
                 )
                 detected = {known[0]}
             circuits |= detected
-        _LOGGER.debug("Circuits in use: %s", sorted(circuits))
+        _LOGGER.debug("Circuits the user may access: %s", sorted(circuits))
         return frozenset(circuits)
 
     def _handle_data(self, values: dict[str, str]) -> None:
