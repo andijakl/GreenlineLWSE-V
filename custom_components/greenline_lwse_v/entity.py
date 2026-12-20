@@ -47,11 +47,11 @@ class GreenlineLWSEEntity(CoordinatorEntity[GreenlineLWSECoordinator]):
         unique_id: str,
         circuit: Circuit | None = None,
     ) -> None:
-        """Initialize the entity, enabled by default if its circuit exists."""
+        """Initialize the entity; disabled by default if its circuit is not in use."""
         super().__init__(coordinator)
         self._attr_unique_id = unique_id
-        if circuit is not None:
-            self._attr_entity_registry_enabled_default = circuit in coordinator.circuits
+        if circuit is not None and circuit not in coordinator.circuits:
+            self._attr_entity_registry_enabled_default = False
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, coordinator.device_id)},
             manufacturer=MANUFACTURER,

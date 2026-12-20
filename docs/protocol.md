@@ -159,18 +159,19 @@ The HVAC mode of a climate entity is the combination of heating enabled and cool
 
 ### Heat pump
 
-| Data point                               | Meaning                                      | Values                                                                                                        |
-| ---------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `1.120.0.2`                              | Heat pump state                              | List value `0`–`21`, see `HEAT_PUMP_STATES` in [`sensor.py`](../custom_components/greenline_lwse_v/sensor.py) |
-| `1.120.0.56`                             | Heating mode                                 | `0` standby, `1` summer, `2` reduced, `3` normal, `4` automatic                                               |
-| `1.110.1.0`, `1.110.2.0`, `1.110.5.0`    | Outdoor, flow, and return temperature        | °C                                                                                                            |
-| `1.180.1.103`                            | Heat output                                  | W                                                                                                             |
-| `1.180.1.150`                            | Flow rate of the heat meter                  | L/min                                                                                                         |
-| `1.180.1.50`                             | Produced heat energy, total                  | kWh                                                                                                           |
-| `1.180.1.51`, `1.180.1.52`, `1.180.1.53` | Produced heat energy for heating, per band   | kWh; the integration reports their sum, or no value if one is missing                                         |
-| `1.180.1.54`, `1.180.1.58`               | Produced heat energy for warm water, cooling | kWh                                                                                                           |
-| `1.180.0.43`                             | Compressor starts                            | Count                                                                                                         |
-| `1.180.0.37`, `1.180.0.41`               | Compressor and backup heater operating hours | h                                                                                                             |
+| Data point                               | Meaning                                                                                            | Values                                                                                                        |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `1.120.0.2`                              | Heat pump state                                                                                    | List value `0`–`21`, see `HEAT_PUMP_STATES` in [`sensor.py`](../custom_components/greenline_lwse_v/sensor.py) |
+| `1.120.0.56`                             | Heating mode                                                                                       | `0` standby, `1` summer, `2` reduced, `3` normal, `4` automatic                                               |
+| `1.110.1.0`, `1.110.2.0`, `1.110.5.0`    | Outdoor, flow, and return temperature                                                              | °C                                                                                                            |
+| `1.180.1.103`                            | Heat output                                                                                        | W                                                                                                             |
+| `1.180.1.150`                            | Flow rate of the heat meter                                                                        | L/min                                                                                                         |
+| `1.180.1.50`                             | Produced heat energy, total                                                                        | kWh                                                                                                           |
+| `1.180.1.51`, `1.180.1.52`, `1.180.1.53` | Produced heat energy for heating, in the controller's bands up to 30 °C, 30–40 °C, and above 40 °C | kWh; the integration reports their sum, or no value if one is missing                                         |
+| `1.180.1.54`, `1.180.1.55`               | Produced heat energy for warm water 1 and warm water 2                                             | kWh; readable whether or not the user may access the circuit                                                  |
+| `1.180.1.58`                             | Produced heat energy for active cooling                                                            | kWh                                                                                                           |
+| `1.180.0.43`                             | Compressor starts                                                                                  | Count                                                                                                         |
+| `1.180.0.37`, `1.180.0.41`               | Compressor and backup heater operating hours                                                       | h                                                                                                             |
 
 All of these data points can be read by a normal (non-expert) user.
 
@@ -182,3 +183,7 @@ The integration does not use these data points; they are listed for reference.
 | ------------- | ---------------------------------------- | ----------------- |
 | `1.100.<n>.0` | Name of heating circuit _n_              | Text, URL-encoded |
 | `1.101.<n>.0` | Operating mode of warm-water circuit _n_ | List value        |
+| `1.180.1.56`  | Annual heat energy                       | kWh               |
+| `1.180.1.57`  | Produced heat energy for the pool        | kWh               |
+
+The controller does not calculate the total heat energy (`1.180.1.50`) as the sum of the individual counters; on the developer's heat pump the sum is about 2% higher.

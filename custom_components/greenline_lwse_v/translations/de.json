@@ -111,7 +111,7 @@
         "name": "Wärmemenge Heizung"
       },
       "heat_energy_warm_water": {
-        "name": "Wärmemenge Warmwasser"
+        "name": "Wärmemenge Warmwasser {circuit}"
       },
       "heat_energy_cooling": {
         "name": "Wärmemenge Kühlung"

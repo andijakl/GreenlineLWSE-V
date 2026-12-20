@@ -30,7 +30,7 @@ If all of this applies, the integration very likely works. Please open an issue 
 - A `climate` entity per heating circuit for current/target temperature and `off`, `heat`, `cool`, and `heat_cool` modes.
 - `number` entities for each heating circuit's reduced (economy/setback) room temperature and each warm-water circuit's target and reduced temperatures.
 - Sensors for the heat pump operating state (e.g. heating, warm water, defrosting, restart delay) and heating mode.
-- Heat meter sensors: current heat output, flow rate, and produced heat energy in total and per heating, warm water, and cooling — ready for long-term statistics.
+- Heat meter sensors: current heat output, flow rate, and produced heat energy in total and for heating, each warm-water circuit, and cooling — ready for long-term statistics.
 - Sensors for the outdoor, flow, return, and warm-water temperatures, plus compressor starts and compressor/backup-heater operating hours.
 - UI configuration, connection validation, reauthentication after credential changes, and reconfiguration of the address or credentials.
 - Diagnostics download for troubleshooting, with the address, credentials, and serial number removed.
@@ -74,7 +74,8 @@ To change the address or credentials later, open the integration, select the thr
 | Heating mode                                 | `sensor`  | Automatic, normal, reduced, summer, or standby, disabled by default    |
 | Heat output                                  | `sensor`  | Current heat output (W) from the heat meter                            |
 | Heat energy                                  | `sensor`  | Produced heat (kWh) in total, disabled by default                      |
-| Heat energy heating / warm water / cooling   | `sensor`  | Produced heat (kWh) per use, disabled by default                       |
+| Heat energy heating / cooling                | `sensor`  | Produced heat (kWh) per use, disabled by default                       |
+| Heat energy warm water _n_                   | `sensor`  | Produced heat (kWh) per warm-water circuit, disabled by default        |
 | Outdoor / flow / return temperature          | `sensor`  | Heat pump temperatures, disabled by default                            |
 | Flow rate                                    | `sensor`  | Heat meter flow (L/min), diagnostic, disabled by default               |
 | Compressor starts                            | `sensor`  | Compressor start counter, diagnostic, disabled by default              |
@@ -87,9 +88,12 @@ All values are readable with a regular (non-expert) user of the controller web i
 > [!NOTE]
 > Versions up to 0.4.0 exposed the warm-water target temperature as a read-only sensor (`sensor.…_warm_water_target_temperature`). It is now an adjustable `number` entity (`number.…_warm_water_target_temperature`); the old sensor is removed automatically, so update automations and dashboards that reference it.
 
+> [!NOTE]
+> Versions up to 0.7.0 had a single _Heat energy warm water_ sensor, which only counted warm water 1. It is now called _Heat energy warm water 1_ and keeps its entity ID and history; warm water 2 has its own sensor.
+
 ### Heating and warm-water circuits
 
-The integration creates entities for all heating circuits (HK1–HK6) and warm-water circuits (WW1–WW2) that the controller supports. When it is set up, it asks the controller which circuits the logged-in user may access (the same circuits the controller's web dashboard shows for that user) and enables only their entities. The entities of all other circuits are disabled by default. If the controller does not answer, or reports no circuit of a kind, circuit 1 of that kind is enabled, and a warning is logged.
+The integration creates entities for all heating circuits (HK1–HK6) and warm-water circuits (WW1–WW2) that the controller supports. When it is set up, it asks the controller which circuits the logged-in user may access (the same circuits the controller's web dashboard shows for that user) and enables only their entities; their heat energy sensors stay disabled by default, like all heat energy sensors. The entities of all other circuits are disabled by default. If the controller does not answer, or reports no circuit of a kind, circuit 1 of that kind is enabled, and a warning is logged.
 
 To use a circuit that is disabled:
 
