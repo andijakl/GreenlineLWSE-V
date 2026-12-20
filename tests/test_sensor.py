@@ -9,7 +9,6 @@ from custom_components.greenline_lwse_v.const import (
     DAP_HEAT_PUMP_STATE,
     DAP_HEATING_MODE,
     DAP_OUTDOOR_TEMPERATURE,
-    DAP_WW_CURRENT_TEMPERATURE,
 )
 from homeassistant.components.sensor import (
     ATTR_OPTIONS,
@@ -26,9 +25,10 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
+from .conftest import DAP_WW_CURRENT_TEMPERATURE
 from .fake_controller import FakeController, wait_for
 
-PREFIX = "sensor.greenline_lwse_v_"
+PREFIX = "sensor.greenline_"
 STATE = f"{PREFIX}operating_state"
 
 
@@ -41,7 +41,7 @@ def _state(hass: HomeAssistant, name: str) -> str:
 @pytest.mark.parametrize(
     ("name", "state", "unit", "state_class"),
     [
-        ("warm_water_temperature", "47.2", "°C", SensorStateClass.MEASUREMENT),
+        ("warm_water_1_temperature", "47.2", "°C", SensorStateClass.MEASUREMENT),
         ("heat_output", "13244", "W", SensorStateClass.MEASUREMENT),
         ("flow_rate", "29.2", "L/min", SensorStateClass.MEASUREMENT),
         ("heat_energy", "96508", "kWh", SensorStateClass.TOTAL_INCREASING),
@@ -160,5 +160,5 @@ async def test_temperatures_follow_controller(
     )
 
     await wait_for(lambda: _state(hass, "flow_temperature") == STATE_UNKNOWN)
-    assert _state(hass, "warm_water_temperature") == "46.8"
+    assert _state(hass, "warm_water_1_temperature") == "46.8"
     assert _state(hass, "outdoor_temperature") == "-3.5"

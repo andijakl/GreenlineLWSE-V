@@ -1,6 +1,23 @@
-# NIBE Greenline LWSE-V for Home Assistant
+# NIBE Greenline (KNV) for Home Assistant
 
-A Home Assistant custom integration for NIBE Greenline LWSE-V heat-pump controllers (formerly KNV). It provides local control and monitoring through the controller's MControl2 WebSocket interface.
+A Home Assistant custom integration for NIBE Greenline heat pumps (formerly KNV) with the MControl2 controller, such as the Greenline LWSE-V. It provides local control and monitoring through the controller's WebSocket interface.
+
+## Compatible heat pumps
+
+| Model                       | Status                     |
+| --------------------------- | -------------------------- |
+| NIBE (KNV) Greenline LWSE-V | Tested by the developer    |
+| KNV Greenline DXE-F         | Reported working by a user |
+
+Other heat pumps with the same MControl2 controller and web interface will likely work as well. Most other KNV and NIBE heat pumps (for example the KNV Topline series) use the NIBE controller instead; for those, use the [NIBE Heat Pump](https://www.home-assistant.io/integrations/nibe_heatpump/) integration of Home Assistant.
+
+### Check if your heat pump is compatible
+
+1. Open `http://<controller address>/serial.html` in a browser. It must show the controller's serial number.
+2. Open `http://<controller address>/` and log in. The web interface must show the heat pump dashboard with the heating and warm-water circuits, and its footer must show "Copyright © 2017 MEC Electronics" and a version number, for example "Version 1.3".
+3. Home Assistant must be able to reach the controller on port 80 and on WebSocket port 3118.
+
+If all of this applies, the integration very likely works. Please open an issue to report your model, whether it works or not, so it can be added to the list.
 
 > [!WARNING]
 > This community integration uses an undocumented protocol reverse-engineered from the controller web interface. Controller firmware updates may change or remove that interface. The integration has been tested with controller/web-app version 1.3.
@@ -9,17 +26,19 @@ A Home Assistant custom integration for NIBE Greenline LWSE-V heat-pump controll
 
 - Local push updates through a persistent WebSocket connection; no polling.
 - Automatic recovery after transport failures, with subscriptions restored after reconnecting.
-- A `climate` entity for HK1 current/target temperature and `off`, `heat`, `cool`, and `heat_cool` modes.
-- `number` entities for the HK1 reduced (economy/setback) room temperature and the WW1 target and reduced warm-water temperatures.
+- Up to six heating circuits (HK1–HK6) and two warm-water circuits (WW1–WW2). During setup the integration enables the entities of the circuits that the controller user may access.
+- A `climate` entity per heating circuit for current/target temperature and `off`, `heat`, `cool`, and `heat_cool` modes.
+- `number` entities for each heating circuit's reduced (economy/setback) room temperature and each warm-water circuit's target and reduced temperatures.
 - Sensors for the heat pump operating state (e.g. heating, warm water, defrosting, restart delay) and heating mode.
 - Heat meter sensors: current heat output, flow rate, and produced heat energy in total and per heating, warm water, and cooling — ready for long-term statistics.
 - Sensors for the outdoor, flow, return, and warm-water temperatures, plus compressor starts and compressor/backup-heater operating hours.
-- UI configuration, connection validation, and reauthentication after credential changes.
+- UI configuration, connection validation, reauthentication after credential changes, and reconfiguration of the address or credentials.
+- Diagnostics download for troubleshooting, with the address, credentials, and serial number removed.
 - Stable device and entity identifiers based on the controller serial number.
 
 ## Limitations
 
-- Only heating circuit 1 (HK1) and warm-water circuit 1 (WW1) are currently implemented. Additional circuits should be straightforward to add, but they are not used in the developer's home and therefore could not be tested.
+- The developer's heat pump only uses heating circuit 1 and warm water 1. The other circuits use the same controller data points with a different circuit number, but so far they have only been tested against a simulated controller.
 - The protocol client is controller-specific because no maintained public MControl2 client library is available.
 - Transport failures are retried after a fixed 30-second delay. Authentication failures require reauthentication and are not retried automatically.
 - The controller measures produced heat, not electrical consumption. Heat output and heat energy come from its heat meter; to track electricity use or calculate the COP, combine them with a separate electricity meter.
@@ -29,7 +48,7 @@ A Home Assistant custom integration for NIBE Greenline LWSE-V heat-pump controll
 ### HACS
 
 1. In HACS, add this repository as a custom repository of category **Integration**.
-2. Install **NIBE Greenline LWSE-V**.
+2. Install **NIBE Greenline (KNV)**.
 3. Restart Home Assistant.
 
 ### Manual
@@ -38,26 +57,28 @@ Copy `custom_components/greenline_lwse_v` into the Home Assistant configuration 
 
 ## Configuration
 
-In Home Assistant, go to **Settings → Devices & services → Add integration**, select **NIBE Greenline LWSE-V**, and enter the controller host or IP address plus the credentials used for its web interface. Home Assistant must be able to reach the controller over HTTP and WebSocket port 3118.
+In Home Assistant, go to **Settings → Devices & services → Add integration**, select **NIBE Greenline (KNV)**, and enter the controller host or IP address plus the credentials used for its web interface. Home Assistant must be able to reach the controller over HTTP and WebSocket port 3118.
+
+To change the address or credentials later, open the integration, select the three-dot menu of the entry, and choose **Reconfigure**.
 
 ## Entities
 
-| Entity                                     | Platform  | Description                                                            |
-| ------------------------------------------ | --------- | ---------------------------------------------------------------------- |
-| Heating circuit 1                          | `climate` | Current/target room temperature and HVAC mode                          |
-| Reduced room temperature                   | `number`  | HK1 reduced (economy/setback) target, 0–40 °C                          |
-| Warm water target temperature              | `number`  | WW1 normal target temperature, 0–99 °C                                 |
-| Warm water reduced temperature             | `number`  | WW1 reduced target temperature, 0–99 °C                                |
-| Warm water temperature                     | `sensor`  | WW1 current temperature                                                |
-| Operating state                            | `sensor`  | Heat pump state, e.g. heating, warm water 1, defrosting, restart delay |
-| Heating mode                               | `sensor`  | Automatic, normal, reduced, summer, or standby                         |
-| Heat output                                | `sensor`  | Current heat output (W) from the heat meter                            |
-| Heat energy                                | `sensor`  | Produced heat (kWh) in total, disabled by default                      |
-| Heat energy heating / warm water / cooling | `sensor`  | Produced heat (kWh) per use, disabled by default                       |
-| Outdoor / flow / return temperature        | `sensor`  | Heat pump temperatures, disabled by default                            |
-| Flow rate                                  | `sensor`  | Heat meter flow (L/min), diagnostic, disabled by default               |
-| Compressor starts                          | `sensor`  | Compressor start counter, diagnostic, disabled by default              |
-| Compressor / backup heater operating hours | `sensor`  | Operating hours, diagnostic, disabled by default                       |
+| Entity                                       | Platform  | Description                                                            |
+| -------------------------------------------- | --------- | ---------------------------------------------------------------------- |
+| Heating circuit _n_                          | `climate` | Current/target room temperature and HVAC mode, per heating circuit     |
+| Heating circuit _n_ reduced room temperature | `number`  | Reduced (economy/setback) target, 0–40 °C, per heating circuit         |
+| Warm water _n_ target temperature            | `number`  | Normal target temperature, 0–99 °C, per warm-water circuit             |
+| Warm water _n_ reduced temperature           | `number`  | Reduced target temperature, 0–99 °C, per warm-water circuit            |
+| Warm water _n_ temperature                   | `sensor`  | Current temperature, per warm-water circuit                            |
+| Operating state                              | `sensor`  | Heat pump state, e.g. heating, warm water 1, defrosting, restart delay |
+| Heating mode                                 | `sensor`  | Automatic, normal, reduced, summer, or standby, disabled by default    |
+| Heat output                                  | `sensor`  | Current heat output (W) from the heat meter                            |
+| Heat energy                                  | `sensor`  | Produced heat (kWh) in total, disabled by default                      |
+| Heat energy heating / warm water / cooling   | `sensor`  | Produced heat (kWh) per use, disabled by default                       |
+| Outdoor / flow / return temperature          | `sensor`  | Heat pump temperatures, disabled by default                            |
+| Flow rate                                    | `sensor`  | Heat meter flow (L/min), diagnostic, disabled by default               |
+| Compressor starts                            | `sensor`  | Compressor start counter, diagnostic, disabled by default              |
+| Compressor / backup heater operating hours   | `sensor`  | Operating hours, diagnostic, disabled by default                       |
 
 Entities marked as disabled by default can be enabled on the device page in Home Assistant; Home Assistant reloads the integration about 30 seconds later. The integration only subscribes to the controller values of enabled entities, which keeps the load on the controller low.
 
@@ -65,6 +86,45 @@ All values are readable with a regular (non-expert) user of the controller web i
 
 > [!NOTE]
 > Versions up to 0.4.0 exposed the warm-water target temperature as a read-only sensor (`sensor.…_warm_water_target_temperature`). It is now an adjustable `number` entity (`number.…_warm_water_target_temperature`); the old sensor is removed automatically, so update automations and dashboards that reference it.
+
+### Heating and warm-water circuits
+
+The integration creates entities for all heating circuits (HK1–HK6) and warm-water circuits (WW1–WW2) that the controller supports. When it is set up, it asks the controller which circuits the logged-in user may access (the same circuits the controller's web dashboard shows for that user) and enables only their entities. The entities of all other circuits are disabled by default. If the controller does not answer, or reports no circuit of a kind, circuit 1 of that kind is enabled, and a warning is logged.
+
+To use a circuit that is disabled:
+
+1. Go to **Settings → Devices & services → NIBE Greenline (KNV)** and open the device.
+2. Under **Controls**, **Sensors**, or **Diagnostic**, select **+N disabled entities**.
+3. Select each entity of the circuit, e.g. _Warm water 2 target temperature_, open its settings (gear icon), and turn on **Enabled**.
+
+> [!IMPORTANT]
+> The controller does not report which circuits are actually installed, only which ones the user may access. A user without restrictions, such as the expert (installer) user, sees all six heating and both warm-water circuits, so all of their entities would be enabled. Create a separate normal user for Home Assistant in the controller's web interface and allow it only the circuits your heat pump uses. If you restrict the user later, delete and re-add the integration, or enable and disable the entities by hand.
+
+Entities of a circuit that is not installed show the controller's default values, for example a heating circuit that is off with default setpoints. Entities of a circuit the user may not access stay "unknown".
+
+Circuit detection only decides which entities are enabled when they are first created.
+
+> [!NOTE]
+> After an update from a version before 0.7.0, all existing entities keep their entity IDs and settings; disable the entities of heating circuit 1 and warm water 1 manually if your heat pump does not use these circuits. The device is now called _Greenline_ instead of _Greenline LWSE-V_, because the controller does not report the heat pump model, and the entity names include the circuit number. For example, the climate entity is now called _Greenline Heating circuit 1_ instead of _Greenline LWSE-V_, and _Greenline LWSE-V Warm water target temperature_ becomes _Greenline Warm water 1 target temperature_. Names you set yourself, for the device or the entities, are kept. New installations get entity IDs based on the new names, for example `climate.greenline_heating_circuit_1`.
+
+## Troubleshooting
+
+- **Values stay unknown:** the controller sometimes accepts a subscription without sending the current value. The integration asks again automatically, with growing intervals of up to five minutes. Entities of circuits the controller user may not access always stay unknown.
+- **Login refused although the credentials are correct:** the controller can get into a state in which it refuses every login, for all users of its web interface. Home Assistant then asks you to reauthenticate. Try to log in to the controller's web interface in a browser: if that fails as well, restart the heat pump. Afterwards, complete the reauthentication with the same credentials, or reload the integration.
+- **Wrong circuits enabled:** download the diagnostics (integration entry → three-dot menu → **Download diagnostics**). The `circuit_reports` section shows which circuits the controller reported for the user. If it lists all circuits, restrict the user's circuits in the controller's web interface (see [Heating and warm-water circuits](#heating-and-warm-water-circuits)). Please attach the file when you open an issue.
+- **Debug logging:** enable **Debug logging** on the integration page, reproduce the problem, and disable it again to download the log. Alternatively, add this to `configuration.yaml`:
+
+  ```yaml
+  logger:
+    logs:
+      custom_components.greenline_lwse_v: debug
+  ```
+
+## Removal
+
+1. Go to **Settings → Devices & services → NIBE Greenline (KNV)**, select the three-dot menu of the entry, and choose **Delete**.
+2. If you installed the integration through HACS, remove it in HACS as well; for a manual installation, delete `config/custom_components/greenline_lwse_v/`.
+3. Restart Home Assistant.
 
 ## Development
 

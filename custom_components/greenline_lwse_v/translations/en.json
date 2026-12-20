@@ -2,12 +2,13 @@
   "config": {
     "abort": {
       "already_configured": "Device is already configured",
-      "reauth_successful": "Re-authentication was successful"
+      "reauth_successful": "Re-authentication was successful",
+      "reconfigure_successful": "Reconfiguration was successful"
     },
     "error": {
       "cannot_connect": "Failed to connect",
       "invalid_auth": "Invalid authentication",
-      "wrong_device": "The credentials belong to a different Greenline LWSE-V controller.",
+      "wrong_device": "This is a different Greenline controller than the one that was set up.",
       "unknown": "Unexpected error"
     },
     "step": {
@@ -18,7 +19,21 @@
           "username": "Username"
         },
         "data_description": {
-          "host": "The IP address or hostname of the Greenline LWSE-V device, for example 192.168.20.1.",
+          "host": "The IP address or hostname of the NIBE Greenline heat pump controller, for example 192.168.20.1.",
+          "password": "The password used to log in to the device's web interface.",
+          "username": "The username used to log in to the device's web interface."
+        }
+      },
+      "reconfigure": {
+        "title": "Change connection",
+        "description": "Update the address or credentials of the controller.",
+        "data": {
+          "host": "Host",
+          "password": "Password",
+          "username": "Username"
+        },
+        "data_description": {
+          "host": "The IP address or hostname of the NIBE Greenline heat pump controller, for example 192.168.20.1.",
           "password": "The password used to log in to the device's web interface.",
           "username": "The username used to log in to the device's web interface."
         }
@@ -26,20 +41,25 @@
     }
   },
   "entity": {
+    "climate": {
+      "heating_circuit": {
+        "name": "Heating circuit {circuit}"
+      }
+    },
     "number": {
-      "reduced_temperature": {
-        "name": "Reduced room temperature"
+      "heating_circuit_reduced_temperature": {
+        "name": "Heating circuit {circuit} reduced room temperature"
       },
       "warm_water_reduced_temperature": {
-        "name": "Warm water reduced temperature"
+        "name": "Warm water {circuit} reduced temperature"
       },
       "warm_water_target_temperature": {
-        "name": "Warm water target temperature"
+        "name": "Warm water {circuit} target temperature"
       }
     },
     "sensor": {
       "warm_water_temperature": {
-        "name": "Warm water temperature"
+        "name": "Warm water {circuit} temperature"
       },
       "heat_pump_state": {
         "name": "Operating state",
@@ -118,7 +138,19 @@
   },
   "exceptions": {
     "set_value_failed": {
-      "message": "Could not send the new value to the Greenline LWSE-V device."
+      "message": "Could not send the new value to the Greenline controller."
+    },
+    "invalid_auth": {
+      "message": "The controller rejected the username or password."
+    },
+    "cannot_connect": {
+      "message": "Could not connect to the Greenline controller: {error}"
+    },
+    "wrong_device": {
+      "message": "The controller at the configured address is not the Greenline controller that was set up."
+    },
+    "not_connected": {
+      "message": "The connection to the Greenline controller is interrupted; reconnecting."
     }
   }
 }

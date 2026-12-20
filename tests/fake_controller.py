@@ -8,6 +8,9 @@ Frames mirror those recorded from a real controller (web-app version 1.3):
     -> #{"command": "addHotlink", ...}\n       <- @{"command":"addHotlink",...,"retval":0}\n
                                                <- @{"command":"HLVal","values":[...]}\n
     -> #{"command": "setVMValue", ...}\n       <- HLVal with the new value
+    -> #{"command": "getListFunctions", ...}\n <- @{"command":"getListFunctions",...,
+                                                  "result":{"listfunctions":[...]},
+                                                  "retval":0}\n
 
 The controller serves HTTP on port 80 and the WebSocket on port 3118. Tests route
 both to one local server through a resolver for CONTROLLER_HOST.
@@ -41,6 +44,11 @@ class FakeController:
         # Data points whose current value is not sent on subscription, as observed on
         # a real controller for minutes at a time.
         self.withheld: set[str] = set()
+        # Circuits as (function group, function) pairs: 100 = heating, 101 = warm water.
+        self.circuits: list[tuple[int, int]] = [(100, 1), (101, 1)]
+        self.answer_list_functions = True
+        # Circuit lists the controller answers with an error code.
+        self.rejected_lists: set[int] = set()
         self.received: list[dict[str, Any]] = []
         self.login_count = 0
         self.port = 0
@@ -138,6 +146,9 @@ class FakeController:
                         await ws.send_str(self._hotlink_values([parameter["dap"]]))
                 elif command["command"] == "setVMValue":
                     await self.push({parameter["dap"]: parameter["value"]})
+                elif command["command"] == "getListFunctions":
+                    if self.answer_list_functions:
+                        await ws.send_str(self._list_functions(command))
         finally:
             del self._sockets[ws]
         return ws
@@ -160,6 +171,21 @@ class FakeController:
                 }
             )
         return self._frame({"command": "HLVal", "values": values})
+
+    def _list_functions(self, command: dict[str, Any]) -> str:
+        group = {1: 100, 2: 101}.get(command["parameter"]["listId"])
+        functions = [
+            {"functionId": function, "functiongroupId": group, "unitId": 1}
+            for function_group, function in self.circuits
+            if function_group == group
+        ]
+        return self._frame(
+            {
+                **command,
+                "result": {"listfunctions": functions},
+                "retval": int(command["parameter"]["listId"] in self.rejected_lists),
+            }
+        )
 
     @staticmethod
     def _frame(message: dict[str, Any]) -> str:

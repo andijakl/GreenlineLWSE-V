@@ -14,48 +14,68 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import (
-    DAP_HK_TARGET_TEMPERATURE_REDUCED,
-    DAP_WW_TARGET_TEMPERATURE,
-    DAP_WW_TARGET_TEMPERATURE_REDUCED,
+    HEATING_CIRCUITS,
+    HK_TARGET_TEMPERATURE_REDUCED,
     TEMPERATURE_MAX,
     TEMPERATURE_MIN,
+    WARM_WATER_CIRCUITS,
+    WW_TARGET_TEMPERATURE,
+    WW_TARGET_TEMPERATURE_REDUCED,
     WW_TEMPERATURE_MAX,
     WW_TEMPERATURE_MIN,
+    Circuit,
 )
 from .coordinator import GreenlineLWSEConfigEntry, GreenlineLWSECoordinator
-from .entity import GreenlineLWSEEntity, parse_number
+from .entity import GreenlineLWSEEntity, parse_number, warm_water_key
 
 PARALLEL_UPDATES = 0
 
 
 @dataclass(frozen=True, kw_only=True)
 class GreenlineLWSENumberEntityDescription(NumberEntityDescription):
-    """Describe a Greenline temperature setpoint."""
+    """Describe a temperature setpoint of a circuit."""
 
-    dap: str
+    circuit: Circuit
+    variable: int
+
+
+def _heating_setpoint(hk: Circuit) -> GreenlineLWSENumberEntityDescription:
+    return GreenlineLWSENumberEntityDescription(
+        key=f"hk{hk.number}_reduced_temperature",
+        translation_key="heating_circuit_reduced_temperature",
+        translation_placeholders={"circuit": str(hk.number)},
+        native_min_value=TEMPERATURE_MIN,
+        native_max_value=TEMPERATURE_MAX,
+        circuit=hk,
+        variable=HK_TARGET_TEMPERATURE_REDUCED,
+    )
+
+
+def _warm_water_setpoint(
+    ww: Circuit, name: str, variable: int
+) -> GreenlineLWSENumberEntityDescription:
+    return GreenlineLWSENumberEntityDescription(
+        key=warm_water_key(ww, name),
+        translation_key=f"warm_water_{name}",
+        translation_placeholders={"circuit": str(ww.number)},
+        native_min_value=WW_TEMPERATURE_MIN,
+        native_max_value=WW_TEMPERATURE_MAX,
+        circuit=ww,
+        variable=variable,
+    )
 
 
 NUMBER_DESCRIPTIONS: tuple[GreenlineLWSENumberEntityDescription, ...] = (
-    GreenlineLWSENumberEntityDescription(
-        key="hk1_reduced_temperature",
-        translation_key="reduced_temperature",
-        native_min_value=TEMPERATURE_MIN,
-        native_max_value=TEMPERATURE_MAX,
-        dap=DAP_HK_TARGET_TEMPERATURE_REDUCED,
-    ),
-    GreenlineLWSENumberEntityDescription(
-        key="warm_water_target_temperature",
-        translation_key="warm_water_target_temperature",
-        native_min_value=WW_TEMPERATURE_MIN,
-        native_max_value=WW_TEMPERATURE_MAX,
-        dap=DAP_WW_TARGET_TEMPERATURE,
-    ),
-    GreenlineLWSENumberEntityDescription(
-        key="warm_water_reduced_temperature",
-        translation_key="warm_water_reduced_temperature",
-        native_min_value=WW_TEMPERATURE_MIN,
-        native_max_value=WW_TEMPERATURE_MAX,
-        dap=DAP_WW_TARGET_TEMPERATURE_REDUCED,
+    *(_heating_setpoint(hk) for hk in HEATING_CIRCUITS),
+    *(
+        description
+        for ww in WARM_WATER_CIRCUITS
+        for description in (
+            _warm_water_setpoint(ww, "target_temperature", WW_TARGET_TEMPERATURE),
+            _warm_water_setpoint(
+                ww, "reduced_temperature", WW_TARGET_TEMPERATURE_REDUCED
+            ),
+        )
     ),
 )
 
@@ -88,17 +108,22 @@ class GreenlineLWSENumber(GreenlineLWSEEntity, NumberEntity):
         description: GreenlineLWSENumberEntityDescription,
     ) -> None:
         """Initialize the number entity."""
-        super().__init__(coordinator, f"{coordinator.device_id}_{description.key}")
+        super().__init__(
+            coordinator,
+            f"{coordinator.device_id}_{description.key}",
+            description.circuit,
+        )
         self.entity_description = description
-        self._daps = (description.dap,)
+        self._dap = description.circuit.dap(description.variable)
+        self._daps = (self._dap,)
 
     @property
     @override
     def native_value(self) -> float | None:
         """Return the configured setpoint."""
-        return parse_number(self.coordinator.data.get(self.entity_description.dap))
+        return parse_number(self.coordinator.data.get(self._dap))
 
     @override
     async def async_set_native_value(self, value: float) -> None:
         """Send the new setpoint to the device."""
-        await self._async_set_value(self.entity_description.dap, value)
+        await self._async_set_value(self._dap, value)

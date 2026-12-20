@@ -1,0 +1,51 @@
+{
+  "entity": {
+    "number": {
+      "heating_circuit_reduced_temperature": {
+        "default": "mdi:thermometer-chevron-down"
+      },
+      "warm_water_target_temperature": {
+        "default": "mdi:water-boiler"
+      },
+      "warm_water_reduced_temperature": {
+        "default": "mdi:water-thermometer-outline"
+      }
+    },
+    "sensor": {
+      "warm_water_temperature": {
+        "default": "mdi:water-thermometer"
+      },
+      "heat_pump_state": {
+        "default": "mdi:heat-pump",
+        "state": {
+          "defrosting": "mdi:snowflake-melt",
+          "warm_water_1": "mdi:water-boiler",
+          "warm_water_2": "mdi:water-boiler",
+          "warm_water_1_and_2": "mdi:water-boiler",
+          "heating": "mdi:radiator",
+          "active_cooling": "mdi:snowflake",
+          "pool": "mdi:pool",
+          "standby": "mdi:power-sleep",
+          "compressor_off": "mdi:power-off",
+          "compressor_alarm": "mdi:alert",
+          "frost_protection": "mdi:snowflake-alert"
+        }
+      },
+      "heating_mode": {
+        "default": "mdi:radiator",
+        "state": {
+          "standby": "mdi:power-sleep",
+          "summer": "mdi:weather-sunny",
+          "reduced": "mdi:thermometer-chevron-down",
+          "automatic": "mdi:thermostat-auto"
+        }
+      },
+      "flow_rate": {
+        "default": "mdi:pump"
+      },
+      "compressor_starts": {
+        "default": "mdi:counter"
+      }
+    }
+  }
+}

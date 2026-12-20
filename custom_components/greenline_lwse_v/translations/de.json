@@ -2,13 +2,14 @@
   "config": {
     "abort": {
       "already_configured": "Gerät ist bereits konfiguriert",
-      "reauth_successful": "Die erneute Authentifizierung war erfolgreich"
+      "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
+      "reconfigure_successful": "Die Neukonfiguration war erfolgreich"
     },
     "error": {
       "cannot_connect": "Verbindung fehlgeschlagen",
       "invalid_auth": "Ungültige Authentifizierung",
       "unknown": "Unerwarteter Fehler",
-      "wrong_device": "Die Zugangsdaten gehören zu einer anderen Greenline LWSE-V Steuerung."
+      "wrong_device": "Dies ist eine andere Greenline-Steuerung als die eingerichtete."
     },
     "step": {
       "user": {
@@ -18,7 +19,21 @@
           "username": "Benutzername"
         },
         "data_description": {
-          "host": "Die IP-Adresse oder der Hostname der Greenline LWSE-V, zum Beispiel 192.168.20.1.",
+          "host": "Die IP-Adresse oder der Hostname der Greenline-Wärmepumpensteuerung, zum Beispiel 192.168.20.1.",
+          "password": "Das Passwort für die Weboberfläche des Geräts.",
+          "username": "Der Benutzername für die Weboberfläche des Geräts."
+        }
+      },
+      "reconfigure": {
+        "title": "Verbindung ändern",
+        "description": "Adresse oder Zugangsdaten der Steuerung ändern.",
+        "data": {
+          "host": "Host",
+          "password": "Passwort",
+          "username": "Benutzername"
+        },
+        "data_description": {
+          "host": "Die IP-Adresse oder der Hostname der Greenline-Wärmepumpensteuerung, zum Beispiel 192.168.20.1.",
           "password": "Das Passwort für die Weboberfläche des Geräts.",
           "username": "Der Benutzername für die Weboberfläche des Geräts."
         }
@@ -26,20 +41,25 @@
     }
   },
   "entity": {
+    "climate": {
+      "heating_circuit": {
+        "name": "Heizkreis {circuit}"
+      }
+    },
     "number": {
-      "reduced_temperature": {
-        "name": "Reduzierte Raumtemperatur"
+      "heating_circuit_reduced_temperature": {
+        "name": "Heizkreis {circuit} reduzierte Raumtemperatur"
       },
       "warm_water_reduced_temperature": {
-        "name": "Reduzierte Warmwassertemperatur"
+        "name": "Warmwasser {circuit} reduzierte Temperatur"
       },
       "warm_water_target_temperature": {
-        "name": "Warmwasser-Solltemperatur"
+        "name": "Warmwasser {circuit} Solltemperatur"
       }
     },
     "sensor": {
       "warm_water_temperature": {
-        "name": "Warmwassertemperatur"
+        "name": "Warmwasser {circuit} Temperatur"
       },
       "heat_pump_state": {
         "name": "Betriebszustand",
@@ -118,7 +138,19 @@
   },
   "exceptions": {
     "set_value_failed": {
-      "message": "Der neue Wert konnte nicht an die Greenline LWSE-V gesendet werden."
+      "message": "Der neue Wert konnte nicht an die Greenline-Steuerung gesendet werden."
+    },
+    "invalid_auth": {
+      "message": "Die Steuerung hat den Benutzernamen oder das Passwort abgelehnt."
+    },
+    "cannot_connect": {
+      "message": "Keine Verbindung zur Greenline-Steuerung möglich: {error}"
+    },
+    "wrong_device": {
+      "message": "Unter der eingerichteten Adresse antwortet nicht die eingerichtete Greenline-Steuerung."
+    },
+    "not_connected": {
+      "message": "Die Verbindung zur Greenline-Steuerung ist unterbrochen; es wird neu verbunden."
     }
   }
 }

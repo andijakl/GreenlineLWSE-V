@@ -12,7 +12,8 @@ from .const import PORT
 
 _LOGGER = logging.getLogger(__name__)
 
-LOGIN_TIMEOUT = 10
+# Time to wait for the controller to answer a request.
+RESPONSE_TIMEOUT = 10
 RECONNECT_DELAY = 30
 # The controller occasionally acknowledges a subscription without sending the
 # current value. Subscriptions without a value are repeated with growing delays.
@@ -56,6 +57,9 @@ class GreenlineLWSEClient:
         self._subscriptions: set[str] = set()
         self._received: set[str] = set()
         self._pending_login: asyncio.Future[str | None] | None = None
+        self._pending_lists: dict[
+            int, asyncio.Future[list[tuple[int, int]] | None]
+        ] = {}
         self._serial: str | None = None
         self._stopping = False
 
@@ -72,6 +76,11 @@ class GreenlineLWSEClient:
         await self._async_close_websocket()
 
     @property
+    def connected(self) -> bool:
+        """Return whether the connection to the controller is open."""
+        return self._ws is not None and not self._ws.closed
+
+    @property
     def subscriptions(self) -> frozenset[str]:
         """Return the subscribed data points."""
         return frozenset(self._subscriptions)
@@ -84,8 +93,35 @@ class GreenlineLWSEClient:
         if dap in self._subscriptions:
             return
         self._subscriptions.add(dap)
-        if self._ws is not None and not self._ws.closed:
+        if self.connected:
             await self._async_add_hotlink(dap)
+
+    async def async_get_list_functions(self, list_id: int) -> list[tuple[int, int]]:
+        """Return the (function group, function) entries of a controller list.
+
+        Lists 1 and 2 hold the heating and warm-water circuits the user can access.
+        Only call this while async_run is not reading from the connection.
+        """
+        if (ws := self._ws) is None:
+            raise GreenlineLWSEConnectionError("Not connected")
+        pending: asyncio.Future[list[tuple[int, int]] | None]
+        pending = asyncio.get_running_loop().create_future()
+        self._pending_lists[list_id] = pending
+        try:
+            await self._async_send(
+                {
+                    "command": "getListFunctions",
+                    "parameter": {"listId": list_id, "type": 2},
+                }
+            )
+            await self._async_receive_until(ws, pending, f"list {list_id}")
+        finally:
+            del self._pending_lists[list_id]
+        if (entries := pending.result()) is None:
+            raise GreenlineLWSEError(
+                f"Controller rejected the request for list {list_id}"
+            )
+        return entries
 
     async def async_set_value(self, dap: str, value: float | str) -> None:
         """Set a data-point value on the device."""
@@ -98,7 +134,7 @@ class GreenlineLWSEClient:
         self._stopping = False
         while not self._stopping:
             try:
-                if self._ws is None or self._ws.closed:
+                if not self.connected:
                     await self.async_connect()
                 retry = asyncio.create_task(self._async_request_missing_values())
                 try:
@@ -159,15 +195,7 @@ class GreenlineLWSEClient:
                     },
                 }
             )
-            try:
-                async with asyncio.timeout(LOGIN_TIMEOUT):
-                    while not pending_login.done():
-                        self._handle_ws_message(await self._async_receive(ws))
-            except TimeoutError as err:
-                raise GreenlineLWSEConnectionError(
-                    "Timed out waiting for login response"
-                ) from err
-
+            await self._async_receive_until(ws, pending_login, "login response")
             error = pending_login.result()
             if error is not None:
                 raise GreenlineLWSEAuthError(error)
@@ -184,7 +212,7 @@ class GreenlineLWSEClient:
     async def _async_get_serial(self) -> str:
         """Fetch the controller serial required by the WebSocket handshake."""
         url = f"http://{self._host}/serial.html"
-        timeout = aiohttp.ClientTimeout(total=LOGIN_TIMEOUT)
+        timeout = aiohttp.ClientTimeout(total=RESPONSE_TIMEOUT)
         try:
             async with self._session.get(url, timeout=timeout) as response:
                 response.raise_for_status()
@@ -196,6 +224,22 @@ class GreenlineLWSEClient:
         if not serial:
             raise GreenlineLWSEConnectionError("Controller returned an empty serial")
         return serial
+
+    async def _async_receive_until(
+        self,
+        ws: aiohttp.ClientWebSocketResponse,
+        reply: asyncio.Future[Any],
+        description: str,
+    ) -> None:
+        """Process incoming messages until the reply to a request has arrived."""
+        try:
+            async with asyncio.timeout(RESPONSE_TIMEOUT):
+                while not reply.done():
+                    self._handle_ws_message(await self._async_receive(ws))
+        except TimeoutError as err:
+            raise GreenlineLWSEConnectionError(
+                f"Timed out waiting for {description}"
+            ) from err
 
     async def _async_receive_forever(self) -> None:
         """Read and process messages until the connection is closed."""
@@ -246,6 +290,8 @@ class GreenlineLWSEClient:
             error = message.get("error")
             if self._pending_login is not None and not self._pending_login.done():
                 self._pending_login.set_result(None if error is None else str(error))
+        elif command == "getListFunctions":
+            self._handle_list_functions(message)
         elif command == "HLVal" and isinstance(message.get("values"), list):
             values = {
                 value["path"]: value["result"]
@@ -257,6 +303,28 @@ class GreenlineLWSEClient:
             if values:
                 self._received.update(values)
                 self._on_data(values)
+
+    def _handle_list_functions(self, message: dict[str, Any]) -> None:
+        """Complete a pending list request; malformed or failed replies yield None."""
+        parameter = message.get("parameter")
+        list_id = parameter.get("listId") if isinstance(parameter, dict) else None
+        pending = self._pending_lists.get(list_id) if isinstance(list_id, int) else None
+        if pending is None or pending.done():
+            return
+        result = message.get("result")
+        functions = result.get("listfunctions") if isinstance(result, dict) else None
+        if message.get("retval") != 0 or not isinstance(functions, list):
+            pending.set_result(None)
+            return
+        pending.set_result(
+            [
+                (function["functiongroupId"], function["functionId"])
+                for function in functions
+                if isinstance(function, dict)
+                and isinstance(function.get("functiongroupId"), int)
+                and isinstance(function.get("functionId"), int)
+            ]
+        )
 
     async def _async_add_hotlink(self, dap: str) -> None:
         """Ask the controller for the value and future changes of a data point."""
