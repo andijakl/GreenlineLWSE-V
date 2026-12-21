@@ -7,7 +7,7 @@ from typing import override
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -136,8 +136,9 @@ class GreenlineLWSECoordinator(DataUpdateCoordinator[dict[str, str]]):
             ) from err
 
         if serial != self.device_id:
+            # Retrying cannot help; the address must be changed with Reconfigure.
             await self.client.async_disconnect()
-            raise UpdateFailed(
+            raise ConfigEntryError(
                 translation_domain=DOMAIN, translation_key="wrong_device"
             )
 

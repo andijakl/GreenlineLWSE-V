@@ -147,7 +147,7 @@
       "message": "Could not connect to the Greenline controller: {error}"
     },
     "wrong_device": {
-      "message": "The controller at the configured address is not the Greenline controller that was set up."
+      "message": "The controller at the configured address is not the Greenline controller that was set up. Reconfigure the integration with the address of your controller."
     },
     "not_connected": {
       "message": "The connection to the Greenline controller is interrupted; reconnecting."

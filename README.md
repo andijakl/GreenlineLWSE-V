@@ -1,6 +1,12 @@
 # NIBE Greenline (KNV) for Home Assistant
 
-A Home Assistant custom integration for NIBE Greenline heat pumps (formerly KNV) with the MControl2 controller, such as the Greenline LWSE-V. It provides local control and monitoring through the controller's WebSocket interface.
+<!-- ha-marketplace:exclude-start -->
+
+[![Open your Home Assistant instance and open this repository in the Marketplace or HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=andijakl&repository=GreenlineLWSE-V&category=integration)
+
+<!-- ha-marketplace:exclude-end -->
+
+A Home Assistant custom integration for [NIBE](https://www.nibe.at/) Greenline heat pumps (formerly KNV) with the MControl2 controller, such as the Greenline LWSE-V. It provides local control and monitoring through the controller's WebSocket interface.
 
 ## Compatible heat pumps
 
@@ -43,11 +49,13 @@ If all of this applies, the integration very likely works. Please open an issue 
 - Transport failures are retried after a fixed 30-second delay. Authentication failures require reauthentication and are not retried automatically.
 - The controller measures produced heat, not electrical consumption. Heat output and heat energy come from its heat meter; to track electricity use or calculate the COP, combine them with a separate electricity meter.
 
+<!-- ha-marketplace:exclude-start -->
+
 ## Installation
 
-### HACS
+### Marketplace or HACS
 
-1. In HACS, add this repository as a custom repository of category **Integration**.
+1. Select the **Open your Home Assistant instance** button above. It opens this repository in the Marketplace (Home Assistant 2026.11 and later) or in HACS. Alternatively, add this repository in the Marketplace or HACS as a custom repository of category **Integration**.
 2. Install **NIBE Greenline (KNV)**.
 3. Restart Home Assistant.
 
@@ -55,9 +63,13 @@ If all of this applies, the integration very likely works. Please open an issue 
 
 Copy `custom_components/greenline_lwse_v` into the Home Assistant configuration directory so that it is available at `config/custom_components/greenline_lwse_v/`, then restart Home Assistant.
 
+<!-- ha-marketplace:exclude-end -->
+
 ## Configuration
 
-In Home Assistant, go to **Settings → Devices & services → Add integration**, select **NIBE Greenline (KNV)**, and enter the controller host or IP address plus the credentials used for its web interface. Home Assistant must be able to reach the controller over HTTP and WebSocket port 3118.
+[![Open your Home Assistant instance and start setting up NIBE Greenline (KNV).](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=greenline_lwse_v)
+
+In Home Assistant, select the button above, or go to **Settings → Devices & services → Add integration**, select **NIBE Greenline (KNV)**, and enter the controller host or IP address plus the credentials used for its web interface. Home Assistant must be able to reach the controller over HTTP and WebSocket port 3118.
 
 To change the address or credentials later, open the integration, select the three-dot menu of the entry, and choose **Reconfigure**.
 
@@ -115,6 +127,7 @@ Circuit detection only decides which entities are enabled when they are first cr
 
 - **Values stay unknown:** the controller sometimes accepts a subscription without sending the current value. The integration asks again automatically, with growing intervals of up to five minutes. Entities of circuits the controller user may not access always stay unknown.
 - **Login refused although the credentials are correct:** the controller can get into a state in which it refuses every login, for all users of its web interface. Home Assistant then asks you to reauthenticate. Try to log in to the controller's web interface in a browser: if that fails as well, restart the heat pump. Afterwards, complete the reauthentication with the same credentials, or reload the integration.
+- **Setup fails with "The controller at the configured address is not the Greenline controller that was set up":** the configured address now belongs to a different controller, for example after the router assigned the controller a new IP address. Setup stops instead of retrying. Open the integration, select the three-dot menu of the entry, choose **Reconfigure**, and enter the controller's current address.
 - **Wrong circuits enabled:** download the diagnostics (integration entry → three-dot menu → **Download diagnostics**). The `circuit_reports` section shows which circuits the controller reported for the user. If it lists all circuits, restrict the user's circuits in the controller's web interface (see [Heating and warm-water circuits](#heating-and-warm-water-circuits)). Please attach the file when you open an issue.
 - **Debug logging:** enable **Debug logging** on the integration page, reproduce the problem, and disable it again to download the log. Alternatively, add this to `configuration.yaml`:
 
@@ -127,8 +140,10 @@ Circuit detection only decides which entities are enabled when they are first cr
 ## Removal
 
 1. Go to **Settings → Devices & services → NIBE Greenline (KNV)**, select the three-dot menu of the entry, and choose **Delete**.
-2. If you installed the integration through HACS, remove it in HACS as well; for a manual installation, delete `config/custom_components/greenline_lwse_v/`.
+2. If you installed the integration through the Marketplace or HACS, remove it there as well; for a manual installation, delete `config/custom_components/greenline_lwse_v/`.
 3. Restart Home Assistant.
+
+<!-- ha-marketplace:exclude-start -->
 
 ## Development
 
@@ -168,6 +183,8 @@ To build a validated HACS-compatible archive for the version declared in the man
 ```
 
 Use `--skip-validation` only if the same checkout has already passed `./validate.sh`.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## License and attribution
 

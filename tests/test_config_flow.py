@@ -82,7 +82,7 @@ async def test_form_errors_then_success(
 async def test_form_controller_offline(
     hass: HomeAssistant, fake_controller: FakeController
 ) -> None:
-    """Test setting up while the controller is switched off."""
+    """Test setting up while the controller is switched off, then after power-on."""
     await fake_controller.stop()
     flow_id = await _start_user_flow(hass)
 
@@ -91,9 +91,19 @@ async def test_form_controller_offline(
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}
 
+    await fake_controller.start()
+    result = await hass.config_entries.flow.async_configure(flow_id, USER_INPUT)
+    await hass.async_block_till_done()
 
-async def test_form_unexpected_error(hass: HomeAssistant) -> None:
-    """Test an unexpected client failure is reported instead of crashing the flow."""
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == TEST_DEVICE_ID
+    await wait_for(lambda: fake_controller.connection_count == 0)
+
+
+async def test_form_unexpected_error(
+    hass: HomeAssistant, fake_controller: FakeController
+) -> None:
+    """Test an unexpected client failure is reported and the user can retry."""
     flow_id = await _start_user_flow(hass)
 
     with patch(
@@ -104,6 +114,13 @@ async def test_form_unexpected_error(hass: HomeAssistant) -> None:
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "unknown"}
+
+    result = await hass.config_entries.flow.async_configure(flow_id, USER_INPUT)
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == TEST_DEVICE_ID
+    await wait_for(lambda: fake_controller.connection_count == 0)
 
 
 @pytest.mark.usefixtures("fake_controller")
@@ -204,7 +221,7 @@ async def test_reconfigure_controller_offline(
     fake_controller: FakeController,
     mock_config_entry: MockConfigEntry,
 ) -> None:
-    """Test an unreachable address keeps the form open."""
+    """Test an unreachable address keeps the form open until the controller answers."""
     mock_config_entry.add_to_hass(hass)
     await fake_controller.stop()
 
@@ -215,3 +232,15 @@ async def test_reconfigure_controller_offline(
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}
+
+    fake_controller.password = "new-password"
+    new_input = {**USER_INPUT, CONF_PASSWORD: "new-password"}
+    await fake_controller.start()
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], new_input
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert mock_config_entry.data == new_input
