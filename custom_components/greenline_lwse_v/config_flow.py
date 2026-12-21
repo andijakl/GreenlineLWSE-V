@@ -145,7 +145,7 @@ class GreenlineLWSEConfigFlow(ConfigFlow, domain=DOMAIN):
         except GreenlineLWSEAuthError as err:
             raise _ValidationError("invalid_auth") from err
         except GreenlineLWSEConnectionError as err:
-            _LOGGER.warning(
+            _LOGGER.debug(
                 "Could not connect to the Greenline controller at %s: %s",
                 user_input[CONF_HOST],
                 err,

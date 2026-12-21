@@ -147,7 +147,7 @@
       "message": "Keine Verbindung zur Greenline-Steuerung möglich: {error}"
     },
     "wrong_device": {
-      "message": "Unter der eingerichteten Adresse antwortet nicht die eingerichtete Greenline-Steuerung."
+      "message": "Unter der eingerichteten Adresse antwortet nicht die eingerichtete Greenline-Steuerung. Die Integration mit der aktuellen Adresse der Steuerung neu konfigurieren."
     },
     "not_connected": {
       "message": "Die Verbindung zur Greenline-Steuerung ist unterbrochen; es wird neu verbunden."

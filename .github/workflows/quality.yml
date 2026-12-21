@@ -56,3 +56,15 @@ jobs:
 
       - name: Validate with hassfest
         uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    name: HACS validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate with the HACS action
+        uses: hacs/action@main
+        with:
+          category: integration
+          # The workflow token is read-only, so report results in the run only.
+          comment: false

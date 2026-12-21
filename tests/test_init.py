@@ -50,6 +50,7 @@ from homeassistant.const import (
     Platform,
 )
 from homeassistant.core import DOMAIN as HA_DOMAIN, HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -159,9 +160,36 @@ async def test_setup_rejects_a_different_controller(
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
 
-    assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
     assert not fake_controller.commands("addHotlink")
     await wait_for(lambda: fake_controller.connection_count == 0)
+
+
+@pytest.mark.usefixtures("controller_session")
+async def test_reconfigure_recovers_from_a_different_controller(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    fake_controller: FakeController,
+) -> None:
+    """Test Reconfigure with the right controller loads an entry that was rejected."""
+    fake_controller.serial = "999999999999999"
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+
+    # The user enters the address of the original controller.
+    fake_controller.serial = TEST_DEVICE_ID
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], dict(mock_config_entry.data)
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    await hass.config_entries.async_unload(mock_config_entry.entry_id)
 
 
 @pytest.mark.usefixtures("controller_session", "entity_registry_enabled_by_default")
