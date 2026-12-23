@@ -27,7 +27,8 @@ from .const import (
 from .coordinator import GreenlineLWSEConfigEntry, GreenlineLWSECoordinator
 from .entity import GreenlineLWSEEntity, parse_number
 
-PARALLEL_UPDATES = 0
+# Values are pushed; this limits the platform to one command at a time.
+PARALLEL_UPDATES = 1
 
 _HVAC_MODE_TO_FLAGS = {
     HVACMode.HEAT_COOL: ("1", "1"),
@@ -143,7 +144,11 @@ class GreenlineLWSEClimate(GreenlineLWSEEntity, ClimateEntity):
 
     @override
     async def async_set_temperature(self, **kwargs: Any) -> None:
-        """Set the desired room temperature."""
+        """Set the desired room temperature and, if given, the HVAC mode."""
+        # Home Assistant 2027.1 deprecated the ATTR_HVAC_MODE constant; its
+        # replacement does not exist in older versions.
+        if (hvac_mode := kwargs.get("hvac_mode")) is not None:
+            await self.async_handle_set_hvac_mode_service(hvac_mode)
         await self._async_set_value(
             self._dap_target_temperature, kwargs[ATTR_TEMPERATURE]
         )

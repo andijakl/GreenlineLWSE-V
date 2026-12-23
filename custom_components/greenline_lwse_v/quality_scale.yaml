@@ -1,0 +1,110 @@
+# Self-assessment against the Home Assistant integration quality scale:
+# https://contributors.home-assistant.io/core/quality-scale/rules/
+# Custom integrations have no official tier, and hassfest only checks this file
+# for core integrations. "docs" rules refer to README.md.
+rules:
+  # Bronze
+  action-setup:
+    status: exempt
+    comment: This integration does not provide additional actions.
+  appropriate-polling:
+    status: exempt
+    comment: The controller pushes its values; the integration does not poll.
+  brands:
+    status: done
+    comment: Custom integrations ship their images in the local brand folder.
+  common-modules: done
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency:
+    status: exempt
+    comment: |
+      No external dependencies. The protocol client is part of the integration (api.py);
+      a core integration would need it as a library on PyPI.
+  docs-actions:
+    status: exempt
+    comment: This integration does not provide additional actions.
+  docs-conditions:
+    status: exempt
+    comment: This integration does not have any conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: This integration does not have any triggers.
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions:
+    status: done
+    comment: |
+      Failed transmissions raise an error. It is not known whether the controller
+      reports rejected values, so these are not detected.
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: exempt
+    comment: This integration does not have an options flow.
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates: done
+  reauthentication-flow: done
+  test-coverage: done
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery:
+    status: todo
+    comment: It is not known yet whether the controller can be identified on the network.
+  discovery-update-info:
+    status: todo
+    comment: Requires discovery.
+  docs-data-update: done
+  docs-examples:
+    status: todo
+    comment: The README has no automation examples.
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases:
+    status: todo
+    comment: The README does not describe use cases.
+  dynamic-devices:
+    status: exempt
+    comment: Each config entry represents a single device.
+  entity-category:
+    status: todo
+    comment: Decide whether the reduced temperature setpoints are configuration entities.
+  entity-device-class: done
+  entity-disabled-by-default: done
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow: done
+  repair-issues:
+    status: exempt
+    comment: |
+      Problems the user can fix are handled by the reauthentication and
+      reconfiguration flows.
+  stale-devices:
+    status: exempt
+    comment: Each config entry represents a single device.
+
+  # Platinum
+  async-dependency:
+    status: exempt
+    comment: No external dependencies; the bundled protocol client uses asyncio.
+  inject-websession:
+    status: done
+    comment: The bundled protocol client uses Home Assistant's web session.
+  strict-typing: done

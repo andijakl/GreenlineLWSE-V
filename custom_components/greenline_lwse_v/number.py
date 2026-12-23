@@ -28,7 +28,8 @@ from .const import (
 from .coordinator import GreenlineLWSEConfigEntry, GreenlineLWSECoordinator
 from .entity import GreenlineLWSEEntity, parse_number, warm_water_key
 
-PARALLEL_UPDATES = 0
+# Values are pushed; this limits the platform to one command at a time.
+PARALLEL_UPDATES = 1
 
 
 @dataclass(frozen=True, kw_only=True)

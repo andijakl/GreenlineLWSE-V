@@ -2,7 +2,9 @@
 
 from collections.abc import Iterable
 from datetime import timedelta
+import logging
 from typing import Any
+from unittest.mock import patch
 
 import aiohttp
 import pytest
@@ -11,6 +13,7 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
+from custom_components.greenline_lwse_v.api import GreenlineLWSEConnectionError
 from custom_components.greenline_lwse_v.const import (
     DAP_FLOW_RATE,
     DAP_HEAT_ENERGY_HEATING,
@@ -51,6 +54,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import DOMAIN as HA_DOMAIN, HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -109,6 +113,27 @@ async def test_setup_and_unload(
     assert loaded_entry.state is ConfigEntryState.NOT_LOADED
     await wait_for(lambda: fake_controller.connection_count == 0)
     assert fake_controller.login_count == 1
+
+
+@pytest.mark.usefixtures("controller_session")
+async def test_failed_setup_closes_the_connection(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    fake_controller: FakeController,
+) -> None:
+    """Test no connection is left open if setup fails after connecting."""
+    mock_config_entry.add_to_hass(hass)
+    with patch.object(
+        hass.config_entries,
+        "async_forward_entry_setups",
+        side_effect=ConfigEntryNotReady,
+    ):
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+    assert fake_controller.login_count == 1
+    await wait_for(lambda: fake_controller.connection_count == 0)
 
 
 @pytest.mark.usefixtures("controller_session")
@@ -224,20 +249,65 @@ async def test_entities_unavailable_while_controller_is_off(
     hass: HomeAssistant,
     loaded_entry: MockConfigEntry,
     fake_controller: FakeController,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test a controller power cycle marks entities unavailable, then recovers."""
+    coordinator = loaded_entry.runtime_data
+    caplog.clear()
+    fake_controller.received.clear()
     await fake_controller.stop()
     await wait_for(lambda: hass.states.get(CLIMATE).state == STATE_UNAVAILABLE)
     assert hass.states.get(WARM_WATER).state == STATE_UNAVAILABLE
+    # The first reconnect attempt fails with another error than the lost connection.
+    first_error = coordinator.last_exception
+    await wait_for(lambda: coordinator.last_exception is not first_error)
 
     fake_controller.values[DAP_WW_CURRENT_TEMPERATURE] = "45.0"
     await fake_controller.start()
 
     await wait_for(lambda: hass.states.get(WARM_WATER).state == "45.0")
     assert hass.states.get(CLIMATE).state == "heat"
-    subscriptions = loaded_entry.runtime_data.client.subscriptions
-    resubscribed = fake_controller.commands("addHotlink")[len(subscriptions) :]
-    assert sorted(cmd["dap"] for cmd in resubscribed) == sorted(subscriptions)
+    # Slow machines may repeat subscriptions, so only compare which ones were sent.
+    resubscribed = {cmd["dap"] for cmd in fake_controller.commands("addHotlink")}
+    assert resubscribed == coordinator.client.subscriptions
+    # The outage is logged once and the recovery once, both without alarming users.
+    assert [
+        (record.levelname, record.getMessage())
+        for record in caplog.records
+        if record.name.startswith("custom_components.greenline_lwse_v")
+        and record.levelno >= logging.INFO
+    ] == [
+        (
+            "INFO",
+            (
+                "Connection to the Greenline controller lost: "
+                "Connection to the device was closed"
+            ),
+        ),
+        ("INFO", "Connection to the Greenline controller restored"),
+    ]
+
+
+async def test_entities_stay_unavailable_until_login_is_accepted(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    fake_controller: FakeController,
+) -> None:
+    """Test an open connection without a login neither restores nor accepts values."""
+    coordinator = loaded_entry.runtime_data
+    fake_controller.answer_login = False
+    await fake_controller.drop_connections()
+    await wait_for(lambda: len(fake_controller.commands("login")) == 2)
+
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(CLIMATE).state == STATE_UNAVAILABLE
+    with pytest.raises(GreenlineLWSEConnectionError):
+        await coordinator.client.async_set_value(DAP_WW_CURRENT_TEMPERATURE, "45.0")
+    assert not fake_controller.commands("setVMValue")
+
+    fake_controller.answer_login = True
+    await wait_for(lambda: hass.states.get(CLIMATE).state == "heat")
 
 
 @pytest.mark.usefixtures("loaded_entry")

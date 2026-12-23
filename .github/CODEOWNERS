@@ -2,5 +2,5 @@
 # Code owners are automatically requested for review when someone opens a pull request.
 # More info: https://help.github.com/articles/about-codeowners/
 
-# @andijakl is the primary maintainer of the Greenwise LWSE-V integration
+# @andijakl is the primary maintainer of the Greenline LWSE-V integration
 * @andijakl

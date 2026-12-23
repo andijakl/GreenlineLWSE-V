@@ -44,6 +44,7 @@ from .const import (
 from .coordinator import GreenlineLWSEConfigEntry, GreenlineLWSECoordinator
 from .entity import GreenlineLWSEEntity, parse_number, warm_water_key
 
+# Read-only; values are pushed to the coordinator.
 PARALLEL_UPDATES = 0
 
 # Controller list values of the heat pump state ("Wärmepumpe" in the heating status).
