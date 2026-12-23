@@ -136,6 +136,12 @@
       }
     }
   },
+  "issues": {
+    "wrong_device": {
+      "title": "Eine andere Greenline-Steuerung antwortet",
+      "description": "Die Steuerung unter {host} ist nicht die als {title} eingerichtete, zum Beispiel weil der Router eine neue IP-Adresse vergeben hat. Home Assistant verwendet die andere Steuerung nicht.\n\nZum Beheben **Einstellungen** > **Geräte & Dienste** > **NIBE Greenline (KNV)** öffnen, im Dreipunkt-Menü des Eintrags **Neu konfigurieren** wählen und die aktuelle Adresse der Steuerung eingeben. Wurde die Steuerung ausgetauscht, den Eintrag löschen und die Integration neu hinzufügen."
+    }
+  },
   "exceptions": {
     "set_value_failed": {
       "message": "Der neue Wert konnte nicht an die Greenline-Steuerung gesendet werden."

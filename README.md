@@ -42,6 +42,13 @@ If all of this applies, the integration very likely works. Please open an issue 
 - Diagnostics download for troubleshooting, with the address, credentials, and serial number removed.
 - Stable device and entity identifiers based on the controller serial number.
 
+## Use cases
+
+- **Use your own solar power:** raise the warm-water target temperature while the sun shines, so the heat pump runs on surplus solar power and stores it as hot water.
+- **Heat only when needed:** lower the room temperature when everyone is away, and switch between heating and cooling with the season.
+- **Notice problems early:** get a notification when the heat pump reports an alarm, or when the warm water gets too cold.
+- **Understand your heat pump:** follow the produced heat for heating, warm water, and cooling over months and years, and combine it with an electricity meter to calculate the efficiency (COP).
+
 ## Limitations
 
 - The developer's heat pump only uses heating circuit 1 and warm water 1. The other circuits use the same controller data points with a different circuit number, but so far they have only been tested against a simulated controller.
@@ -111,6 +118,13 @@ All values are readable with a regular (non-expert) user of the controller web i
 > [!NOTE]
 > Versions up to 0.7.0 had a single _Heat energy warm water_ sensor, which only counted warm water 1. It is now called _Heat energy warm water 1_ and keeps its entity ID and history; warm water 2 has its own sensor.
 
+> [!NOTE]
+> After version 0.7.2, the reduced temperatures moved to the **Configuration** section of the device page. Their entity IDs and history stay the same. However, Home Assistant no longer includes them in actions that target the whole device or area, and no longer exposes them to voice assistants by default; select the entities directly in such automations.
+
+### Data updates
+
+The controller pushes changed values to Home Assistant immediately; the integration does not poll. When the connection is lost, all entities become unavailable, and the integration tries to reconnect every 30 seconds. If the controller refuses the login, it stops trying and asks you to reauthenticate. After reconnecting, the integration requests all current values again.
+
 ### Heating and warm-water circuits
 
 The integration creates entities for all heating circuits (HK1–HK6) and warm-water circuits (WW1–WW2) that the controller supports. When it is set up, it asks the controller which circuits the logged-in user may access (the same circuits the controller's web dashboard shows for that user) and enables only their entities; their heat energy sensors stay disabled by default, like all heat energy sensors. The entities of all other circuits are disabled by default. If the controller does not answer, or reports no circuit of a kind, circuit 1 of that kind is enabled, and a warning is logged.
@@ -118,7 +132,7 @@ The integration creates entities for all heating circuits (HK1–HK6) and warm-w
 To use a circuit that is disabled:
 
 1. Go to **Settings → Devices & services → NIBE Greenline (KNV)** and open the device.
-2. Under **Controls**, **Sensors**, or **Diagnostic**, select **+N disabled entities**.
+2. Under **Controls**, **Sensors**, **Configuration**, or **Diagnostic**, select **+N disabled entities**.
 3. Select each entity of the circuit, e.g. _Warm water 2 target temperature_, open its settings (gear icon), and turn on **Enabled**.
 
 > [!IMPORTANT]
@@ -131,11 +145,91 @@ Circuit detection only decides which entities are enabled when they are first cr
 > [!NOTE]
 > After an update from a version before 0.7.0, all existing entities keep their entity IDs and settings; disable the entities of heating circuit 1 and warm water 1 manually if your heat pump does not use these circuits. The device is now called _Greenline_ instead of _Greenline LWSE-V_, because the controller does not report the heat pump model, and the entity names include the circuit number. For example, the climate entity is now called _Greenline Heating circuit 1_ instead of _Greenline LWSE-V_, and _Greenline LWSE-V Warm water target temperature_ becomes _Greenline Warm water 1 target temperature_. Names you set yourself, for the device or the entities, are kept. New installations get entity IDs based on the new names, for example `climate.greenline_heating_circuit_1`.
 
+## Examples
+
+Adapt the entity IDs and temperatures to your installation.
+
+<details>
+<summary>Notify when the compressor reports an alarm</summary>
+
+```yaml
+alias: Heat pump alarm
+triggers:
+  - trigger: state
+    entity_id: sensor.greenline_operating_state
+    to: compressor_alarm
+    for: "00:01:00"
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Heat pump
+      message: The heat pump reports a compressor alarm.
+```
+
+</details>
+
+<details>
+<summary>Store surplus solar power as warm water</summary>
+
+Replace `sensor.solar_surplus` with a sensor that shows the power you feed into the grid, in watts.
+
+```yaml
+alias: Warm water from solar power
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.solar_surplus
+    above: 2500
+    for: "00:10:00"
+    id: surplus
+  - trigger: sun
+    event: sunset
+    id: sunset
+actions:
+  - action: number.set_value
+    target:
+      entity_id: number.greenline_warm_water_1_target_temperature
+    data:
+      value: "{{ 53 if trigger.id == 'surplus' else 48 }}"
+```
+
+</details>
+
+<details>
+<summary>Lower the room temperature when everyone is away</summary>
+
+The condition makes sure that this only runs while heating, not while cooling.
+
+```yaml
+alias: Heating when away
+triggers:
+  - trigger: numeric_state
+    entity_id: zone.home
+    below: 1
+    for: "01:00:00"
+    id: away
+  - trigger: numeric_state
+    entity_id: zone.home
+    above: 0
+    id: home
+conditions:
+  - condition: state
+    entity_id: climate.greenline_heating_circuit_1
+    state: heat
+actions:
+  - action: climate.set_temperature
+    target:
+      entity_id: climate.greenline_heating_circuit_1
+    data:
+      temperature: "{{ 18 if trigger.id == 'away' else 21 }}"
+```
+
+</details>
+
 ## Troubleshooting
 
 - **Values stay unknown:** the controller sometimes accepts a subscription without sending the current value. The integration asks again automatically, with growing intervals of up to five minutes. Entities of circuits the controller user may not access always stay unknown.
 - **Login refused although the credentials are correct:** the controller can get into a state in which it refuses every login, for all users of its web interface. Home Assistant then asks you to reauthenticate. Try to log in to the controller's web interface in a browser: if that fails as well, restart the heat pump. Afterwards, complete the reauthentication with the same credentials, or reload the integration.
-- **Setup fails with "The controller at the configured address is not the Greenline controller that was set up":** the configured address now belongs to a different controller, for example after the router assigned the controller a new IP address. Setup stops instead of retrying. Open the integration, select the three-dot menu of the entry, choose **Reconfigure**, and enter the controller's current address.
+- **Repair issue "A different Greenline controller answers", or setup fails with "The controller at the configured address is not the Greenline controller that was set up":** the configured address now belongs to a different controller, for example after the router assigned the controller a new IP address. All entities are unavailable, and Home Assistant shows a repair issue under **Settings → System → Repairs**. The integration does not log in to the other controller. The issue disappears once the right controller answers again. Open the integration, select the three-dot menu of the entry, choose **Reconfigure**, and enter the controller's current address.
 - **Wrong circuits enabled:** download the diagnostics (integration entry → three-dot menu → **Download diagnostics**). The `circuit_reports` section shows which circuits the controller reported for the user. If it lists all circuits, restrict the user's circuits in the controller's web interface (see [Heating and warm-water circuits](#heating-and-warm-water-circuits)). Please attach the file when you open an issue.
 - **Debug logging:** enable **Debug logging** on the integration page, reproduce the problem, and disable it again to download the log. Alternatively, add this to `configuration.yaml`:
 

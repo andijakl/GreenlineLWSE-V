@@ -3,6 +3,9 @@
 import math
 from typing import override
 
+from yarl import URL
+
+from homeassistant.const import CONF_HOST
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -58,6 +61,9 @@ class GreenlineLWSEEntity(CoordinatorEntity[GreenlineLWSECoordinator]):
             model=MODEL,
             name=DEVICE_NAME,
             serial_number=coordinator.device_id,
+            configuration_url=str(
+                URL.build(scheme="http", host=coordinator.config_entry.data[CONF_HOST])
+            ),
         )
 
     @override

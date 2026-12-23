@@ -17,7 +17,7 @@ The connection stays open; the controller pushes changed values. In the integrat
 
 - Each request that expects a reply (serial number, login, circuit list) times out after 10 seconds; a timeout counts as a connection error.
 - The integration sends WebSocket pings every 30 seconds (a WebSocket-level heartbeat, not a protocol message).
-- After a connection error, it reconnects after 30 seconds, fetches the serial number again, logs in, and repeats all subscriptions. If the serial number has changed, it does not log in and keeps retrying, because a different controller answers at the address.
+- After a connection error, it reconnects after 30 seconds, fetches the serial number again, logs in, and repeats all subscriptions. If a different serial number than that of the configured controller answers, it does not log in, creates a repair issue, and keeps retrying. When the integration loads, it checks the serial number in the same way, but stops with an error.
 - A refused login stops the reconnects; Home Assistant then asks the user to reauthenticate.
 
 ## Frames

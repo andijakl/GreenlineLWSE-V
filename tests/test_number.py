@@ -10,9 +10,10 @@ from homeassistant.components.number import (
     DOMAIN as NUMBER_DOMAIN,
     SERVICE_SET_VALUE,
 )
-from homeassistant.const import ATTR_ENTITY_ID
+from homeassistant.const import ATTR_ENTITY_ID, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 
 from .conftest import (
     DAP_HK_TARGET_TEMPERATURE_REDUCED,
@@ -27,12 +28,20 @@ WW_REDUCED = "number.greenline_warm_water_1_reduced_temperature"
 
 
 @pytest.mark.parametrize(
-    ("entity_id", "state", "maximum"),
-    [(HK_REDUCED, "17.0", 40), (WW_TARGET, "48.0", 99), (WW_REDUCED, "35.0", 99)],
+    ("entity_id", "state", "maximum", "category"),
+    [
+        (HK_REDUCED, "17.0", 40, EntityCategory.CONFIG),
+        (WW_TARGET, "48.0", 99, None),
+        (WW_REDUCED, "35.0", 99, EntityCategory.CONFIG),
+    ],
 )
 @pytest.mark.usefixtures("loaded_entry")
 async def test_state(
-    hass: HomeAssistant, entity_id: str, state: str, maximum: float
+    hass: HomeAssistant,
+    entity_id: str,
+    state: str,
+    maximum: float,
+    category: EntityCategory | None,
 ) -> None:
     """Test the number entities reflect controller values and limits."""
     entity_state = hass.states.get(entity_id)
@@ -41,6 +50,9 @@ async def test_state(
     assert entity_state.attributes[ATTR_MIN] == 0
     assert entity_state.attributes[ATTR_MAX] == maximum
     assert entity_state.attributes[ATTR_STEP] == 0.1
+    entity_entry = er.async_get(hass).async_get(entity_id)
+    assert entity_entry is not None
+    assert entity_entry.entity_category is category
 
 
 @pytest.mark.parametrize(

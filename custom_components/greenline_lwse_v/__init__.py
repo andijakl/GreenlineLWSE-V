@@ -2,10 +2,14 @@
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
 
 from .const import DOMAIN
-from .coordinator import GreenlineLWSEConfigEntry, GreenlineLWSECoordinator
+from .coordinator import (
+    GreenlineLWSEConfigEntry,
+    GreenlineLWSECoordinator,
+    wrong_device_issue_id,
+)
 
 _PLATFORMS: list[Platform] = [Platform.CLIMATE, Platform.NUMBER, Platform.SENSOR]
 # Entities replaced by another platform; removed so they do not linger as unavailable.
@@ -36,6 +40,13 @@ async def async_unload_entry(
 ) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, _PLATFORMS)
+
+
+async def async_remove_entry(
+    hass: HomeAssistant, entry: GreenlineLWSEConfigEntry
+) -> None:
+    """Remove the repair issue of a deleted entry."""
+    ir.async_delete_issue(hass, DOMAIN, wrong_device_issue_id(entry.entry_id))
 
 
 def _remove_replaced_entities(hass: HomeAssistant, device_id: str) -> None:
