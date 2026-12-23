@@ -18,7 +18,7 @@ from homeassistant.components.climate import (
 )
 from homeassistant.const import ATTR_ENTITY_ID, ATTR_TEMPERATURE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .conftest import (
@@ -87,6 +87,50 @@ async def test_set_temperature(
     assert fake_controller.commands("setVMValue") == [
         {"dap": DAP_HK_TARGET_TEMPERATURE, "value": "22.5"}
     ]
+
+
+@pytest.mark.usefixtures("loaded_entry")
+async def test_set_temperature_with_hvac_mode(
+    hass: HomeAssistant, fake_controller: FakeController
+) -> None:
+    """Test the optional HVAC mode of the set temperature action is applied."""
+    await hass.services.async_call(
+        CLIMATE_DOMAIN,
+        SERVICE_SET_TEMPERATURE,
+        {
+            ATTR_ENTITY_ID: ENTITY_ID,
+            ATTR_TEMPERATURE: 22.5,
+            ATTR_HVAC_MODE: HVACMode.COOL,
+        },
+        blocking=True,
+    )
+
+    await wait_for(lambda: len(fake_controller.commands("setVMValue")) == 3)
+    assert fake_controller.commands("setVMValue") == [
+        {"dap": DAP_HK_HEATING_ENABLED, "value": "0"},
+        {"dap": DAP_HK_COOLING_ENABLED, "value": "1"},
+        {"dap": DAP_HK_TARGET_TEMPERATURE, "value": "22.5"},
+    ]
+
+
+@pytest.mark.usefixtures("loaded_entry")
+async def test_set_temperature_with_unsupported_hvac_mode(
+    hass: HomeAssistant, fake_controller: FakeController
+) -> None:
+    """Test an unsupported HVAC mode is rejected before anything is written."""
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            CLIMATE_DOMAIN,
+            SERVICE_SET_TEMPERATURE,
+            {
+                ATTR_ENTITY_ID: ENTITY_ID,
+                ATTR_TEMPERATURE: 22.5,
+                ATTR_HVAC_MODE: HVACMode.DRY,
+            },
+            blocking=True,
+        )
+
+    assert not fake_controller.commands("setVMValue")
 
 
 @pytest.mark.parametrize(

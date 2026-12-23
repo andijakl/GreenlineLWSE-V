@@ -111,13 +111,19 @@ class GreenlineLWSECoordinator(DataUpdateCoordinator[dict[str, str]]):
 
     def _handle_data(self, values: dict[str, str]) -> None:
         """Handle values pushed by the device."""
+        if not self.last_update_success:
+            _LOGGER.info("Connection to the Greenline controller restored")
         self.async_set_updated_data({**self.data, **values})
 
     def _handle_connection_lost(self, err: Exception) -> None:
-        """Handle a connection loss reported by the protocol client."""
+        """Mark entities unavailable; failed reconnects are not logged again."""
         if isinstance(err, GreenlineLWSEAuthError):
             self.config_entry.async_start_reauth(self.hass)
-        self.async_set_update_error(err)
+        self.last_exception = err
+        if self.last_update_success:
+            _LOGGER.info("Connection to the Greenline controller lost: %s", err)
+            self.last_update_success = False
+            self.async_update_listeners()
 
     @override
     async def _async_setup(self) -> None:

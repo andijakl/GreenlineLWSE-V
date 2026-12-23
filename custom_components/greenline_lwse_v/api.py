@@ -61,6 +61,7 @@ class GreenlineLWSEClient:
             int, asyncio.Future[list[tuple[int, int]] | None]
         ] = {}
         self._serial: str | None = None
+        self._logged_in = False
         self._stopping = False
 
     async def async_connect(self) -> str:
@@ -77,8 +78,8 @@ class GreenlineLWSEClient:
 
     @property
     def connected(self) -> bool:
-        """Return whether the connection to the controller is open."""
-        return self._ws is not None and not self._ws.closed
+        """Return whether the connection is open and the controller accepted the login."""
+        return self._logged_in and self._ws is not None and not self._ws.closed
 
     @property
     def subscriptions(self) -> frozenset[str]:
@@ -124,7 +125,12 @@ class GreenlineLWSEClient:
         return entries
 
     async def async_set_value(self, dap: str, value: float | str) -> None:
-        """Set a data-point value on the device."""
+        """Set a data-point value on the device.
+
+        The controller ignores writes before the login, so they are refused here.
+        """
+        if not self.connected:
+            raise GreenlineLWSEConnectionError("Not connected")
         await self._async_send(
             {"command": "setVMValue", "parameter": {"dap": dap, "value": str(value)}}
         )
@@ -172,6 +178,7 @@ class GreenlineLWSEClient:
     async def _async_connect_and_login(self) -> str:
         """Open the WebSocket connection and wait for the login response."""
         url = f"ws://{self._host}:{PORT}"
+        self._logged_in = False
         try:
             ws = self._ws = await self._session.ws_connect(url, heartbeat=30)
         except (aiohttp.ClientError, TimeoutError) as err:
@@ -204,6 +211,7 @@ class GreenlineLWSEClient:
             raise
         else:
             self._serial = serial
+            self._logged_in = True
             self._received.clear()
             return serial
         finally:
@@ -345,6 +353,7 @@ class GreenlineLWSEClient:
 
     async def _async_close_websocket(self) -> None:
         """Close and clear the current WebSocket connection."""
+        self._logged_in = False
         ws, self._ws = self._ws, None
         if ws is not None and not ws.closed:
             await ws.close()

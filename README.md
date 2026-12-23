@@ -69,7 +69,15 @@ Copy `custom_components/greenline_lwse_v` into the Home Assistant configuration 
 
 [![Open your Home Assistant instance and start setting up NIBE Greenline (KNV).](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=greenline_lwse_v)
 
-In Home Assistant, select the button above, or go to **Settings → Devices & services → Add integration**, select **NIBE Greenline (KNV)**, and enter the controller host or IP address plus the credentials used for its web interface. Home Assistant must be able to reach the controller over HTTP and WebSocket port 3118.
+In Home Assistant, select the button above, or go to **Settings → Devices & services → Add integration**, select **NIBE Greenline (KNV)**, and fill in the form:
+
+| Field        | Description                                                                                                                                                                                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Host**     | IP address or hostname of the heat pump controller, for example `192.168.20.1`. It is the address you open in a browser to use the controller's web interface; you can also paste that URL. Your router lists the IP addresses of the devices in your network. |
+| **Username** | User of the controller's web interface. Preferably create a separate normal user for Home Assistant that may only access the circuits your heat pump uses (see [Heating and warm-water circuits](#heating-and-warm-water-circuits)).                           |
+| **Password** | Password of that user.                                                                                                                                                                                                                                         |
+
+Home Assistant must be able to reach the controller over HTTP (port 80) and WebSocket port 3118. The connection and the credentials are tested before the integration is added. There are no further options to configure.
 
 To change the address or credentials later, open the integration, select the three-dot menu of the entry, and choose **Reconfigure**.
 

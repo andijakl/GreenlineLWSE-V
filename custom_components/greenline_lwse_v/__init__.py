@@ -19,6 +19,8 @@ async def async_setup_entry(
 ) -> bool:
     """Set up Greenline LWSE-V from a config entry."""
     coordinator = GreenlineLWSECoordinator(hass, entry)
+    # Runs on unload and also when setup fails after the connection was opened.
+    entry.async_on_unload(coordinator.client.async_disconnect)
     await coordinator.async_config_entry_first_refresh()
 
     _remove_replaced_entities(hass, coordinator.device_id)
@@ -33,10 +35,7 @@ async def async_unload_entry(
     hass: HomeAssistant, entry: GreenlineLWSEConfigEntry
 ) -> bool:
     """Unload a config entry."""
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, _PLATFORMS)
-    if unload_ok:
-        await entry.runtime_data.client.async_disconnect()
-    return unload_ok
+    return await hass.config_entries.async_unload_platforms(entry, _PLATFORMS)
 
 
 def _remove_replaced_entities(hass: HomeAssistant, device_id: str) -> None:
