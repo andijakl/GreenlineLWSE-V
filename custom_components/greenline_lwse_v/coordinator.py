@@ -8,6 +8,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -16,6 +17,7 @@ from .api import (
     GreenlineLWSEClient,
     GreenlineLWSEConnectionError,
     GreenlineLWSEError,
+    GreenlineLWSEWrongDeviceError,
 )
 from .const import (
     DOMAIN,
@@ -35,6 +37,11 @@ _CIRCUIT_LISTS = (
     (HEATING_CIRCUIT_LIST, HEATING_CIRCUITS, "heating"),
     (WARM_WATER_CIRCUIT_LIST, WARM_WATER_CIRCUITS, "warm-water"),
 )
+
+
+def wrong_device_issue_id(entry_id: str) -> str:
+    """Return the ID of the repair issue for a different controller."""
+    return f"wrong_device_{entry_id}"
 
 
 class GreenlineLWSECoordinator(DataUpdateCoordinator[dict[str, str]]):
@@ -68,6 +75,7 @@ class GreenlineLWSECoordinator(DataUpdateCoordinator[dict[str, str]]):
             password=config_entry.data[CONF_PASSWORD],
             on_data=self._handle_data,
             on_connection_lost=self._handle_connection_lost,
+            serial=device_id,
         )
 
     async def async_subscribe(self, daps: Iterable[str]) -> None:
@@ -113,26 +121,56 @@ class GreenlineLWSECoordinator(DataUpdateCoordinator[dict[str, str]]):
         """Handle values pushed by the device."""
         if not self.last_update_success:
             _LOGGER.info("Connection to the Greenline controller restored")
+            self._async_delete_wrong_device_issue()
         self.async_set_updated_data({**self.data, **values})
 
     def _handle_connection_lost(self, err: Exception) -> None:
         """Mark entities unavailable; failed reconnects are not logged again."""
         if isinstance(err, GreenlineLWSEAuthError):
             self.config_entry.async_start_reauth(self.hass)
+        elif isinstance(err, GreenlineLWSEWrongDeviceError):
+            self._async_create_wrong_device_issue()
         self.last_exception = err
         if self.last_update_success:
             _LOGGER.info("Connection to the Greenline controller lost: %s", err)
             self.last_update_success = False
             self.async_update_listeners()
 
+    def _async_create_wrong_device_issue(self) -> None:
+        """Ask the user to enter the current address of their controller."""
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            wrong_device_issue_id(self.config_entry.entry_id),
+            is_fixable=False,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key="wrong_device",
+            translation_placeholders={
+                "title": self.config_entry.title,
+                "host": self.config_entry.data[CONF_HOST],
+            },
+        )
+
+    def _async_delete_wrong_device_issue(self) -> None:
+        """Remove the repair issue once the right controller answers."""
+        ir.async_delete_issue(
+            self.hass, DOMAIN, wrong_device_issue_id(self.config_entry.entry_id)
+        )
+
     @override
     async def _async_setup(self) -> None:
         """Connect once; the client keeps the connection and reconnects itself."""
         try:
-            serial = await self.client.async_connect()
+            await self.client.async_connect()
         except GreenlineLWSEAuthError as err:
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="invalid_auth"
+            ) from err
+        except GreenlineLWSEWrongDeviceError as err:
+            # Retrying cannot help; the address must be changed with Reconfigure.
+            self._async_create_wrong_device_issue()
+            raise ConfigEntryError(
+                translation_domain=DOMAIN, translation_key="wrong_device"
             ) from err
         except GreenlineLWSEConnectionError as err:
             raise UpdateFailed(
@@ -141,12 +179,7 @@ class GreenlineLWSECoordinator(DataUpdateCoordinator[dict[str, str]]):
                 translation_placeholders={"error": str(err)},
             ) from err
 
-        if serial != self.device_id:
-            # Retrying cannot help; the address must be changed with Reconfigure.
-            await self.client.async_disconnect()
-            raise ConfigEntryError(
-                translation_domain=DOMAIN, translation_key="wrong_device"
-            )
+        self._async_delete_wrong_device_issue()
 
         self.circuits = await self._async_detect_circuits()
         self.config_entry.async_create_background_task(

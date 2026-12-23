@@ -9,7 +9,7 @@ from homeassistant.components.number import (
     NumberEntityDescription,
     NumberMode,
 )
-from homeassistant.const import UnitOfTemperature
+from homeassistant.const import EntityCategory, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -44,6 +44,7 @@ def _heating_setpoint(hk: Circuit) -> GreenlineLWSENumberEntityDescription:
     return GreenlineLWSENumberEntityDescription(
         key=f"hk{hk.number}_reduced_temperature",
         translation_key="heating_circuit_reduced_temperature",
+        entity_category=EntityCategory.CONFIG,
         translation_placeholders={"circuit": str(hk.number)},
         native_min_value=TEMPERATURE_MIN,
         native_max_value=TEMPERATURE_MAX,
@@ -53,11 +54,15 @@ def _heating_setpoint(hk: Circuit) -> GreenlineLWSENumberEntityDescription:
 
 
 def _warm_water_setpoint(
-    ww: Circuit, name: str, variable: int
+    ww: Circuit,
+    name: str,
+    variable: int,
+    entity_category: EntityCategory | None = None,
 ) -> GreenlineLWSENumberEntityDescription:
     return GreenlineLWSENumberEntityDescription(
         key=warm_water_key(ww, name),
         translation_key=f"warm_water_{name}",
+        entity_category=entity_category,
         translation_placeholders={"circuit": str(ww.number)},
         native_min_value=WW_TEMPERATURE_MIN,
         native_max_value=WW_TEMPERATURE_MAX,
@@ -74,7 +79,10 @@ NUMBER_DESCRIPTIONS: tuple[GreenlineLWSENumberEntityDescription, ...] = (
         for description in (
             _warm_water_setpoint(ww, "target_temperature", WW_TARGET_TEMPERATURE),
             _warm_water_setpoint(
-                ww, "reduced_temperature", WW_TARGET_TEMPERATURE_REDUCED
+                ww,
+                "reduced_temperature",
+                WW_TARGET_TEMPERATURE_REDUCED,
+                EntityCategory.CONFIG,
             ),
         )
     ),

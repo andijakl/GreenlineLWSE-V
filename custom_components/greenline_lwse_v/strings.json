@@ -136,6 +136,12 @@
       }
     }
   },
+  "issues": {
+    "wrong_device": {
+      "title": "A different Greenline controller answers",
+      "description": "The controller at {host} is not the one that was set up as {title}, for example because the router assigned a new IP address. Home Assistant does not use the other controller.\n\nTo fix this, go to **Settings** > **Devices & services** > **NIBE Greenline (KNV)**, select the three-dot menu of the entry, choose **Reconfigure**, and enter the current address of your controller. If you replaced the controller, delete the entry and add the integration again."
+    }
+  },
   "exceptions": {
     "set_value_failed": {
       "message": "Could not send the new value to the Greenline controller."

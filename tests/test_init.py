@@ -55,7 +55,11 @@ from homeassistant.const import (
 from homeassistant.core import DOMAIN as HA_DOMAIN, HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
@@ -72,6 +76,7 @@ from .conftest import (
     DAP_WW_TARGET_TEMPERATURE_REDUCED,
     HK2,
     TEST_DEVICE_ID,
+    TEST_HOST,
     WW1,
     WW2,
 )
@@ -79,6 +84,12 @@ from .fake_controller import FakeController, wait_for
 
 CLIMATE = "climate.greenline_heating_circuit_1"
 WARM_WATER = "sensor.greenline_warm_water_1_temperature"
+
+
+def _wrong_device_issue(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> ir.IssueEntry | None:
+    return ir.async_get(hass).async_get_issue(DOMAIN, f"wrong_device_{entry.entry_id}")
 
 
 def _reauth_in_progress(hass: HomeAssistant) -> bool:
@@ -100,6 +111,7 @@ async def test_setup_and_unload(
     )
     assert device is not None
     assert device.serial_number == TEST_DEVICE_ID
+    assert device.configuration_url == f"http://{TEST_HOST}"
     assert (device.name, device.manufacturer, device.model) == (
         "Greenline",
         "NIBE (KNV)",
@@ -179,14 +191,18 @@ async def test_setup_rejects_a_different_controller(
     mock_config_entry: MockConfigEntry,
     fake_controller: FakeController,
 ) -> None:
-    """Test the entry does not attach to another controller at the same address."""
+    """Test another controller at the address is recognized without logging in."""
     fake_controller.serial = "999999999999999"
+    fake_controller.password = "password-of-the-other-controller"
     mock_config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
 
     assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
-    assert not fake_controller.commands("addHotlink")
+    assert _wrong_device_issue(hass, mock_config_entry) is not None
+    assert not _reauth_in_progress(hass)
+    assert fake_controller.login_count == 0
+    assert not fake_controller.commands("login")
     await wait_for(lambda: fake_controller.connection_count == 0)
 
 
@@ -214,7 +230,43 @@ async def test_reconfigure_recovers_from_a_different_controller(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
     assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert _wrong_device_issue(hass, mock_config_entry) is None
     await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+
+async def test_different_controller_at_runtime_creates_repair_issue(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    fake_controller: FakeController,
+) -> None:
+    """Test the issue exists while another controller answers at the address."""
+    assert _wrong_device_issue(hass, loaded_entry) is None
+    fake_controller.serial = "999999999999999"
+    await fake_controller.drop_connections()
+
+    await wait_for(lambda: _wrong_device_issue(hass, loaded_entry) is not None)
+    assert hass.states.get(CLIMATE).state == STATE_UNAVAILABLE
+
+    fake_controller.serial = TEST_DEVICE_ID
+    await wait_for(lambda: hass.states.get(CLIMATE).state == "heat")
+    assert _wrong_device_issue(hass, loaded_entry) is None
+
+
+@pytest.mark.usefixtures("controller_session")
+async def test_removing_the_entry_removes_the_repair_issue(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    fake_controller: FakeController,
+) -> None:
+    """Test no issue is left behind for a deleted entry."""
+    fake_controller.serial = "999999999999999"
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    assert _wrong_device_issue(hass, mock_config_entry) is not None
+
+    await hass.config_entries.async_remove(mock_config_entry.entry_id)
+
+    assert _wrong_device_issue(hass, mock_config_entry) is None
 
 
 @pytest.mark.usefixtures("controller_session", "entity_registry_enabled_by_default")

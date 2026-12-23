@@ -64,38 +64,30 @@ rules:
   diagnostics: done
   discovery:
     status: todo
-    comment: It is not known yet whether the controller can be identified on the network.
+    comment: |
+      A tested controller (web app 1.3) answers neither mDNS nor SSDP. It supports
+      DHCP, but its MAC address prefix and default hostname are not known yet.
   discovery-update-info:
     status: todo
-    comment: Requires discovery.
+    comment: Requires discovery or the MAC address of the controller.
   docs-data-update: done
-  docs-examples:
-    status: todo
-    comment: The README has no automation examples.
+  docs-examples: done
   docs-known-limitations: done
   docs-supported-devices: done
   docs-supported-functions: done
   docs-troubleshooting: done
-  docs-use-cases:
-    status: todo
-    comment: The README does not describe use cases.
+  docs-use-cases: done
   dynamic-devices:
     status: exempt
     comment: Each config entry represents a single device.
-  entity-category:
-    status: todo
-    comment: Decide whether the reduced temperature setpoints are configuration entities.
+  entity-category: done
   entity-device-class: done
   entity-disabled-by-default: done
   entity-translations: done
   exception-translations: done
   icon-translations: done
   reconfiguration-flow: done
-  repair-issues:
-    status: exempt
-    comment: |
-      Problems the user can fix are handled by the reauthentication and
-      reconfiguration flows.
+  repair-issues: done
   stale-devices:
     status: exempt
     comment: Each config entry represents a single device.

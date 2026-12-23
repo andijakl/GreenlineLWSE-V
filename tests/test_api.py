@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import AsyncGenerator
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock
 
 import aiohttp
 import pytest
@@ -251,7 +252,7 @@ async def test_replaced_controller_is_not_accepted(
     await fake_controller.drop_connections()
 
     await wait_for(lambda: len(recorder.errors) >= 3)
-    assert all("serial changed" in str(err) for err in recorder.errors[1:])
+    assert all("different serial" in str(err) for err in recorder.errors[1:])
     assert fake_controller.login_count == 1
 
 
@@ -421,3 +422,31 @@ async def test_list_request_without_connection_raises(
     """Test a list request before connecting fails cleanly."""
     with pytest.raises(GreenlineLWSEConnectionError, match="Not connected"):
         await client.async_get_list_functions(1)
+
+
+@pytest.mark.parametrize(
+    ("host", "url"),
+    [
+        ("192.0.2.1", "http://192.0.2.1/serial.html"),
+        ("2001:db8::1", "http://[2001:db8::1]/serial.html"),
+    ],
+)
+async def test_addresses_of_ip_hosts(host: str, url: str) -> None:
+    """Test IPv4 and IPv6 hosts result in valid URLs."""
+    session = MagicMock()
+    session.ws_connect = AsyncMock()
+    session.get.side_effect = aiohttp.ClientError
+    client = GreenlineLWSEClient(
+        session=session,
+        host=host,
+        username="user",
+        password="password",
+        on_data=lambda _values: None,
+        on_connection_lost=lambda _err: None,
+    )
+
+    with pytest.raises(GreenlineLWSEConnectionError):
+        await client.async_connect()
+
+    assert str(session.get.call_args.args[0]) == url
+    assert session.ws_connect.call_args.args[0].host == host

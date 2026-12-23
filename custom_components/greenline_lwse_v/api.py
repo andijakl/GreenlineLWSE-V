@@ -7,6 +7,7 @@ import logging
 from typing import Any
 
 import aiohttp
+from yarl import URL
 
 from .const import PORT
 
@@ -33,6 +34,10 @@ class GreenlineLWSEConnectionError(GreenlineLWSEError):
     """Raised when the connection to the device fails or is lost."""
 
 
+class GreenlineLWSEWrongDeviceError(GreenlineLWSEConnectionError):
+    """Raised when a controller with another serial answers."""
+
+
 class GreenlineLWSEClient:
     """Client for the MControl2 WebSocket JSON protocol."""
 
@@ -45,8 +50,9 @@ class GreenlineLWSEClient:
         password: str,
         on_data: Callable[[dict[str, str]], None],
         on_connection_lost: Callable[[Exception], None],
+        serial: str | None = None,
     ) -> None:
-        """Initialize the client."""
+        """Initialize the client; with a serial, it only logs in to that controller."""
         self._session = session
         self._host = host
         self._username = username
@@ -60,7 +66,7 @@ class GreenlineLWSEClient:
         self._pending_lists: dict[
             int, asyncio.Future[list[tuple[int, int]] | None]
         ] = {}
-        self._serial: str | None = None
+        self._serial = serial
         self._logged_in = False
         self._stopping = False
 
@@ -177,7 +183,7 @@ class GreenlineLWSEClient:
 
     async def _async_connect_and_login(self) -> str:
         """Open the WebSocket connection and wait for the login response."""
-        url = f"ws://{self._host}:{PORT}"
+        url = URL.build(scheme="ws", host=self._host, port=PORT)
         self._logged_in = False
         try:
             ws = self._ws = await self._session.ws_connect(url, heartbeat=30)
@@ -189,8 +195,8 @@ class GreenlineLWSEClient:
         try:
             serial = await self._async_get_serial()
             if self._serial is not None and serial != self._serial:
-                raise GreenlineLWSEConnectionError(
-                    "Connected controller serial changed during reconnect"
+                raise GreenlineLWSEWrongDeviceError(
+                    "A controller with a different serial answered"
                 )
             await self._async_send_frame(f"serial?{serial}")
             await self._async_send(
@@ -219,7 +225,7 @@ class GreenlineLWSEClient:
 
     async def _async_get_serial(self) -> str:
         """Fetch the controller serial required by the WebSocket handshake."""
-        url = f"http://{self._host}/serial.html"
+        url = URL.build(scheme="http", host=self._host, path="/serial.html")
         timeout = aiohttp.ClientTimeout(total=RESPONSE_TIMEOUT)
         try:
             async with self._session.get(url, timeout=timeout) as response:
