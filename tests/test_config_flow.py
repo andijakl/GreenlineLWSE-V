@@ -10,6 +10,7 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.selector import TextSelector, TextSelectorType
 
 from .conftest import TEST_DEVICE_ID, TEST_HOST, TEST_PASSWORD, TEST_USERNAME
 from .fake_controller import FakeController, wait_for
@@ -176,6 +177,33 @@ async def test_reauth_flow(
     assert result["reason"] == "reauth_successful"
     assert mock_config_entry.data[CONF_PASSWORD] == "new-password"
     assert mock_setup_entry.call_count == 1
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        config_entries.SOURCE_USER,
+        config_entries.SOURCE_REAUTH,
+        config_entries.SOURCE_RECONFIGURE,
+    ],
+)
+async def test_forms_mask_the_password(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, source: str
+) -> None:
+    """Test every form explicitly declares the password as a password field."""
+    mock_config_entry.add_to_hass(hass)
+    if source == config_entries.SOURCE_REAUTH:
+        result = await mock_config_entry.start_reauth_flow(hass)
+    elif source == config_entries.SOURCE_RECONFIGURE:
+        result = await mock_config_entry.start_reconfigure_flow(hass)
+    else:
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": source}
+        )
+
+    selector = result["data_schema"].schema[CONF_PASSWORD]
+    assert isinstance(selector, TextSelector)
+    assert selector.config["type"] == TextSelectorType.PASSWORD
 
 
 async def test_reconfigure_flow(
