@@ -41,6 +41,10 @@ class FakeController:
         self.serial_status = 200
         self.login_error: Any = "Login failed"
         self.answer_login = True
+        # Cleared to accept TCP connections without answering the WebSocket handshake.
+        self.answer_handshake = asyncio.Event()
+        self.answer_handshake.set()
+        self.handshake_count = 0
         # Data points whose current value is not sent on subscription, as observed on
         # a real controller for minutes at a time.
         self.withheld: set[str] = set()
@@ -78,6 +82,7 @@ class FakeController:
     async def stop(self) -> None:
         """Stop serving, closing all connections as a power loss would."""
         if self._runner is not None:
+            self.answer_handshake.set()
             await self.drop_connections()
             await self._runner.cleanup()
             self._runner = None
@@ -105,6 +110,8 @@ class FakeController:
         )
 
     async def _handle_websocket(self, request: web.Request) -> web.WebSocketResponse:
+        self.handshake_count += 1
+        await self.answer_handshake.wait()
         ws = web.WebSocketResponse()
         await ws.prepare(request)
         subscriptions: set[str] = set()

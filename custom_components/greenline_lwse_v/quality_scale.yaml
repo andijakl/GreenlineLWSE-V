@@ -99,4 +99,8 @@ rules:
   inject-websession:
     status: done
     comment: The bundled protocol client uses Home Assistant's web session.
-  strict-typing: done
+  strict-typing:
+    status: done
+    comment: >-
+      Custom integrations cannot be listed in the .strict-typing file of core;
+      mypy.ini enables core's strict options, checked in pre-commit and CI.

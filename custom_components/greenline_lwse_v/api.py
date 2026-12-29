@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
+from contextlib import suppress
 import json
 import logging
 from typing import Any
@@ -68,7 +69,7 @@ class GreenlineLWSEClient:
         ] = {}
         self._serial = serial
         self._logged_in = False
-        self._stopping = False
+        self._stopped = asyncio.Event()
 
     async def async_connect(self) -> str:
         """Open the connection, log in, subscribe, and return the controller serial."""
@@ -79,7 +80,7 @@ class GreenlineLWSEClient:
 
     async def async_disconnect(self) -> None:
         """Close the connection."""
-        self._stopping = True
+        self._stopped.set()
         await self._async_close_websocket()
 
     @property
@@ -121,10 +122,10 @@ class GreenlineLWSEClient:
                     "parameter": {"listId": list_id, "type": 2},
                 }
             )
-            await self._async_receive_until(ws, pending, f"list {list_id}")
+            entries = await self._async_receive_until(ws, pending, f"list {list_id}")
         finally:
             del self._pending_lists[list_id]
-        if (entries := pending.result()) is None:
+        if entries is None:
             raise GreenlineLWSEError(
                 f"Controller rejected the request for list {list_id}"
             )
@@ -143,11 +144,15 @@ class GreenlineLWSEClient:
 
     async def async_run(self) -> None:
         """Maintain the connection until it is explicitly disconnected."""
-        self._stopping = False
-        while not self._stopping:
+        self._stopped.clear()
+        while not self._stopped.is_set():
             try:
                 if not self.connected:
                     await self.async_connect()
+                if self._stopped.is_set():
+                    # Disconnected while the connection was being established.
+                    await self._async_close_websocket()
+                    return
                 retry = asyncio.create_task(self._async_request_missing_values())
                 try:
                     await self._async_receive_forever()
@@ -155,15 +160,17 @@ class GreenlineLWSEClient:
                     retry.cancel()
                     await asyncio.wait([retry])
             except GreenlineLWSEAuthError as err:
-                if not self._stopping:
+                if not self._stopped.is_set():
                     self._on_connection_lost(err)
                 return
             except GreenlineLWSEConnectionError as err:
-                if self._stopping:
+                if self._stopped.is_set():
                     return
                 await self._async_close_websocket()
                 self._on_connection_lost(err)
-                await asyncio.sleep(RECONNECT_DELAY)
+                with suppress(TimeoutError):
+                    async with asyncio.timeout(RECONNECT_DELAY):
+                        await self._stopped.wait()
 
     async def _async_request_missing_values(self) -> None:
         """Repeat subscriptions until the controller has sent a value for each."""
@@ -186,10 +193,16 @@ class GreenlineLWSEClient:
         url = URL.build(scheme="ws", host=self._host, port=PORT)
         self._logged_in = False
         try:
-            ws = self._ws = await self._session.ws_connect(url, heartbeat=30)
-        except (aiohttp.ClientError, TimeoutError) as err:
+            async with asyncio.timeout(RESPONSE_TIMEOUT):
+                ws = self._ws = await self._session.ws_connect(url, heartbeat=30)
+        except TimeoutError as err:
+            raise GreenlineLWSEConnectionError(
+                "Timed out opening the WebSocket connection"
+            ) from err
+        except aiohttp.ClientError as err:
             raise GreenlineLWSEConnectionError(str(err)) from err
 
+        pending_login: asyncio.Future[str | None]
         pending_login = asyncio.get_running_loop().create_future()
         self._pending_login = pending_login
         try:
@@ -208,8 +221,7 @@ class GreenlineLWSEClient:
                     },
                 }
             )
-            await self._async_receive_until(ws, pending_login, "login response")
-            error = pending_login.result()
+            error = await self._async_receive_until(ws, pending_login, "login response")
             if error is not None:
                 raise GreenlineLWSEAuthError(error)
         except GreenlineLWSEError:
@@ -239,13 +251,13 @@ class GreenlineLWSEClient:
             raise GreenlineLWSEConnectionError("Controller returned an empty serial")
         return serial
 
-    async def _async_receive_until(
+    async def _async_receive_until[T](
         self,
         ws: aiohttp.ClientWebSocketResponse,
-        reply: asyncio.Future[Any],
+        reply: asyncio.Future[T],
         description: str,
-    ) -> None:
-        """Process incoming messages until the reply to a request has arrived."""
+    ) -> T:
+        """Process incoming messages until the reply has arrived, and return it."""
         try:
             async with asyncio.timeout(RESPONSE_TIMEOUT):
                 while not reply.done():
@@ -254,6 +266,7 @@ class GreenlineLWSEClient:
             raise GreenlineLWSEConnectionError(
                 f"Timed out waiting for {description}"
             ) from err
+        return reply.result()
 
     async def _async_receive_forever(self) -> None:
         """Read and process messages until the connection is closed."""
