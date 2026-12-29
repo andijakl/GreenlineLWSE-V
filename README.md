@@ -119,7 +119,7 @@ All values are readable with a regular (non-expert) user of the controller web i
 > Versions up to 0.7.0 had a single _Heat energy warm water_ sensor, which only counted warm water 1. It is now called _Heat energy warm water 1_ and keeps its entity ID and history; warm water 2 has its own sensor.
 
 > [!NOTE]
-> After version 0.7.2, the reduced temperatures moved to the **Configuration** section of the device page. Their entity IDs and history stay the same. However, Home Assistant no longer includes them in actions that target the whole device or area, and no longer exposes them to voice assistants by default; select the entities directly in such automations.
+> In version 0.8.0, the reduced temperatures moved to the **Configuration** section of the device page. Their entity IDs and history stay the same. However, Home Assistant no longer includes them in actions that target the whole device or area, and no longer exposes them to voice assistants by default; select the entities directly in such automations.
 
 ### Data updates
 
