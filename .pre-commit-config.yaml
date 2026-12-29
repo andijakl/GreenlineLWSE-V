@@ -40,7 +40,7 @@ repos:
         entry: uv run --locked --group quality --group test mypy --config-file=mypy.ini custom_components/greenline_lwse_v
         language: system
         pass_filenames: false
-        files: ^custom_components/greenline_lwse_v/.*\.py$
+        files: ^(custom_components/greenline_lwse_v/.*\.py|mypy\.ini|pyproject\.toml|uv\.lock)$
 
   - repo: https://github.com/rbubley/mirrors-prettier
     rev: v3.10.3

@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import AsyncGenerator
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
 import pytest
@@ -269,6 +269,52 @@ async def test_disconnect_stops_connection_loop(
     await wait_for(lambda: fake_controller.connection_count == 0)
     assert not recorder.errors
     assert fake_controller.login_count == 1
+
+
+async def test_unanswered_handshake_times_out(
+    client: GreenlineLWSEClient, fake_controller: FakeController
+) -> None:
+    """Test a controller that accepts the connection but never answers."""
+    fake_controller.answer_handshake.clear()
+
+    with (
+        patch("custom_components.greenline_lwse_v.api.RESPONSE_TIMEOUT", 0.1),
+        pytest.raises(GreenlineLWSEConnectionError, match="Timed out opening"),
+    ):
+        await asyncio.wait_for(client.async_connect(), 5)
+
+    assert not client.connected
+
+
+async def test_disconnect_while_connecting_stops_connection_loop(
+    client: GreenlineLWSEClient, fake_controller: FakeController, recorder: Recorder
+) -> None:
+    """Test a connection established after disconnecting is closed again."""
+    fake_controller.answer_handshake.clear()
+    task = asyncio.create_task(client.async_run())
+    await wait_for(lambda: fake_controller.handshake_count == 1)
+
+    await client.async_disconnect()
+    fake_controller.answer_handshake.set()
+
+    await asyncio.wait_for(task, 5)
+    assert not client.connected
+    assert recorder.errors == []
+    await wait_for(lambda: fake_controller.connection_count == 0)
+
+
+async def test_disconnect_ends_the_reconnect_delay(
+    client: GreenlineLWSEClient, fake_controller: FakeController, recorder: Recorder
+) -> None:
+    """Test disconnecting does not wait for the next reconnect."""
+    fake_controller.serial_status = 500
+    with patch("custom_components.greenline_lwse_v.api.RECONNECT_DELAY", 60):
+        task = asyncio.create_task(client.async_run())
+        await wait_for(lambda: len(recorder.errors) == 1)
+
+        await client.async_disconnect()
+
+        await asyncio.wait_for(task, 5)
 
 
 async def test_write_without_connection_raises(client: GreenlineLWSEClient) -> None:
