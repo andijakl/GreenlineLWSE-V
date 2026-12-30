@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 import probatio
 
 from homeassistant.config_entries import (
+    SOURCE_DHCP,
     SOURCE_IGNORE,
     SOURCE_REAUTH,
     ConfigEntryState,
@@ -38,7 +39,7 @@ from .const import DOMAIN
 _LOGGER = logging.getLogger(__name__)
 
 # DHCP discovery sees a controller when it requests its address, before it can answer,
-# and does not report it again. Wait up to about two minutes for it to start.
+# and does not report it again. Keep trying for two to three minutes.
 DISCOVERY_RETRY_DELAYS = (2, 5, 10, 20, 30, 60)
 # A tested controller has 15 digits. Other formats are accepted, but not web pages or
 # short messages, which some devices return for every address.
@@ -136,8 +137,8 @@ class GreenlineLWSEConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self.hass.config_entries.async_entry_for_domain_unique_id(
             DOMAIN, serial
         )
-        # Open dialogs of a configured controller must not block its address update.
-        await self.async_set_unique_id(serial, raise_on_progress=entry is None)
+        self._abort_outdated_discoveries(serial, host)
+        await self.async_set_unique_id(serial)
         if (
             entry is not None
             and entry.source != SOURCE_IGNORE
@@ -161,6 +162,18 @@ class GreenlineLWSEConfigFlow(ConfigFlow, domain=DOMAIN):
         self._discovered_host = host
         self.context["title_placeholders"] = {"name": host}
         return await self.async_step_discovery_confirm()
+
+    def _abort_outdated_discoveries(self, serial: str, host: str) -> None:
+        """Close discoveries of the controller at an old address, unless in use."""
+        flows = self.hass.config_entries.flow
+        for flow in flows.async_progress_by_handler(
+            DOMAIN, match_context={"source": SOURCE_DHCP, "unique_id": serial}
+        ):
+            context = flow["context"]
+            if context["title_placeholders"]["name"] != host and not context.get(
+                "dismiss_protected"
+            ):
+                flows.async_abort(flow["flow_id"])
 
     async def _async_discover_serial(self, host: str) -> str | None:
         """Read the serial of a discovered device, or None if it is no controller."""

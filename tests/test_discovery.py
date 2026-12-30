@@ -5,11 +5,13 @@ import importlib
 from ipaddress import ip_address
 import sys
 from types import ModuleType
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.greenline_lwse_v.config_flow import validate_input
 from custom_components.greenline_lwse_v.const import DOMAIN
 from homeassistant.config_entries import (
     SOURCE_DHCP,
@@ -324,9 +326,6 @@ async def test_manual_setup_during_discovery(
 ) -> None:
     """Test manual setup works while a discovery is open, and ends the discovery."""
     await discover(hass)
-    result = await discover(hass, TEST_NEW_HOST)
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "already_in_progress"
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
@@ -339,6 +338,64 @@ async def test_manual_setup_during_discovery(
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert not hass.config_entries.flow.async_progress()
+    await wait_for(lambda: fake_controller.connection_count == 0)
+
+
+async def test_new_address_replaces_open_discovery(
+    hass: HomeAssistant, fake_controller: FakeController
+) -> None:
+    """Test an unused discovery is replaced when the controller moves."""
+    outdated = await discover(hass)
+
+    current = await discover(hass, TEST_NEW_HOST)
+
+    assert current["type"] is FlowResultType.FORM
+    assert current["description_placeholders"] == {"host": TEST_NEW_HOST}
+    (flow,) = hass.config_entries.flow.async_progress()
+    assert flow["flow_id"] == current["flow_id"] != outdated["flow_id"]
+
+    # The same address again does not close the form.
+    result = await discover(hass, TEST_NEW_HOST)
+    assert result["reason"] == "already_in_progress"
+
+    # A form the user already submitted stays open.
+    await hass.config_entries.flow.async_configure(
+        current["flow_id"], {**CREDENTIALS, CONF_PASSWORD: "wrong-password"}
+    )
+    result = await discover(hass)
+    assert result["reason"] == "already_in_progress"
+    (flow,) = hass.config_entries.flow.async_progress()
+    assert flow["flow_id"] == current["flow_id"]
+    await wait_for(lambda: fake_controller.connection_count == 0)
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_manual_setup_completed_during_discovery_login(
+    hass: HomeAssistant, fake_controller: FakeController
+) -> None:
+    """Test no second entry is created if the manual form was faster."""
+    flows = hass.config_entries.flow
+    discovery = await discover(hass)
+    manual = await flows.async_init(DOMAIN, context={"source": SOURCE_USER})
+
+    async def validate_after_manual_setup(
+        hass: HomeAssistant, data: dict[str, Any], serial: str | None = None
+    ) -> str:
+        if serial is not None:  # Only the discovery knows the serial in advance.
+            result = await flows.async_configure(manual["flow_id"], ENTRY_DATA)
+            assert result["type"] is FlowResultType.CREATE_ENTRY
+        return await validate_input(hass, data, serial)
+
+    with patch(
+        "custom_components.greenline_lwse_v.config_flow.validate_input",
+        validate_after_manual_setup,
+    ):
+        result = await flows.async_configure(discovery["flow_id"], CREDENTIALS)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    assert entry.source == SOURCE_USER
     await wait_for(lambda: fake_controller.connection_count == 0)
 
 
