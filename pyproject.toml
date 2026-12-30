@@ -18,3 +18,10 @@ test = [
 
 [tool.uv]
 package = false
+# habluetooth 10 removed a function that pytest-homeassistant-custom-component
+# 0.13.375 patches before every test. Remove this limit once a newer release of
+# that package supports it.
+constraint-dependencies = ["habluetooth<10"]
+# Home Assistant 2026.10 pins Pillow 12.3.0, which has known vulnerabilities.
+# Remove this override once the tested Home Assistant version uses Pillow 13.
+override-dependencies = ["pillow>=13.0.0"]
