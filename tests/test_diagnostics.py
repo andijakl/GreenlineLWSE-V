@@ -15,8 +15,10 @@ from .conftest import (
     DAP_WW_CURRENT_TEMPERATURE,
     TEST_DEVICE_ID,
     TEST_HOST,
+    TEST_MAC,
     TEST_PASSWORD,
     TEST_USERNAME,
+    discover,
 )
 
 
@@ -27,6 +29,9 @@ async def test_diagnostics(
 ) -> None:
     """Test diagnostics explain detection and values without leaking secrets."""
     await async_setup_component(hass, "diagnostics", {})
+
+    await discover(hass)
+    assert loaded_entry.discovery_keys["dhcp"][0].key == TEST_MAC
 
     result = await get_diagnostics_for_config_entry(hass, hass_client, loaded_entry)
 
@@ -42,5 +47,5 @@ async def test_diagnostics(
     assert result["values"][DAP_WW_CURRENT_TEMPERATURE] == "47.2"
     assert result["subscriptions_without_value"] == []
     serialized = json.dumps(result)
-    for secret in (TEST_HOST, TEST_USERNAME, TEST_PASSWORD, TEST_DEVICE_ID):
+    for secret in (TEST_HOST, TEST_USERNAME, TEST_PASSWORD, TEST_DEVICE_ID, TEST_MAC):
         assert secret not in serialized

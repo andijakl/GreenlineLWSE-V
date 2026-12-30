@@ -2,8 +2,10 @@
   "config": {
     "abort": {
       "already_configured": "Gerät ist bereits konfiguriert",
+      "cannot_connect": "Verbindung fehlgeschlagen",
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
-      "reconfigure_successful": "Die Neukonfiguration war erfolgreich"
+      "reconfigure_successful": "Die Neukonfiguration war erfolgreich",
+      "wrong_device": "Unter der gefundenen Adresse antwortet jetzt eine andere Greenline-Steuerung. Die Integration manuell mit der aktuellen Adresse der Steuerung hinzufügen."
     },
     "error": {
       "cannot_connect": "Verbindung fehlgeschlagen",
@@ -20,6 +22,18 @@
         },
         "data_description": {
           "host": "Die IP-Adresse oder der Hostname der Greenline-Wärmepumpensteuerung, zum Beispiel 192.168.20.1.",
+          "password": "Das Passwort für die Weboberfläche des Geräts.",
+          "username": "Der Benutzername für die Weboberfläche des Geräts."
+        }
+      },
+      "discovery_confirm": {
+        "title": "Greenline-Steuerung gefunden",
+        "description": "Unter {host} wurde eine NIBE Greenline (KNV) Wärmepumpensteuerung gefunden. Zum Hinzufügen die Zugangsdaten der Weboberfläche eingeben.",
+        "data": {
+          "password": "Passwort",
+          "username": "Benutzername"
+        },
+        "data_description": {
           "password": "Das Passwort für die Weboberfläche des Geräts.",
           "username": "Der Benutzername für die Weboberfläche des Geräts."
         }

@@ -40,8 +40,9 @@ If all of this applies, the integration very likely works. Please open an issue 
 - Sensors for the heat pump operating state (e.g. heating, warm water, defrosting, restart delay) and heating mode.
 - Heat meter sensors: current heat output, flow rate, and produced heat energy in total and for heating, each warm-water circuit, and cooling — ready for long-term statistics.
 - Sensors for the outdoor, flow, return, and warm-water temperatures, plus compressor starts and compressor/backup-heater operating hours.
+- Automatic discovery of the controller through DHCP, and automatic updates when its IP address changes (see [Discovery](#discovery)).
 - UI configuration, connection validation, reauthentication after credential changes, and reconfiguration of the address or credentials.
-- Diagnostics download for troubleshooting, with the address, credentials, and serial number removed.
+- Diagnostics download for troubleshooting, with the IP and MAC address, credentials, and serial number removed.
 - Stable device and entity identifiers based on the controller serial number.
 
 ## Use cases
@@ -55,6 +56,7 @@ If all of this applies, the integration very likely works. Please open an issue 
 
 - The developer's heat pump only uses heating circuit 1 and warm water 1. The other circuits use the same controller data points with a different circuit number, but so far they have only been tested against a simulated controller.
 - The protocol client is controller-specific because no maintained public MControl2 client library is available.
+- Automatic discovery only works if Home Assistant learns the controller's address, which is usually not the case if they are in different subnets (see [Discovery](#discovery)). Setting up the integration manually always works.
 - Transport failures are retried after a fixed 30-second delay. Authentication failures require reauthentication and are not retried automatically.
 - The controller measures produced heat, not electrical consumption. Heat output and heat energy come from its heat meter; to track electricity use or calculate the COP, combine them with a separate electricity meter.
 
@@ -92,7 +94,22 @@ In Home Assistant, select the button above, or go to **Settings → Devices & se
 
 Home Assistant must be able to reach the controller over HTTP (port 80) and WebSocket port 3118. The connection and the credentials are tested before the integration is added. There are no further options to configure.
 
+If Home Assistant has discovered the controller, it is already listed under **Discovered** on the **Devices & services** page. Select **Add** there and enter only the username and password.
+
 To change the address or credentials later, open the integration, select the three-dot menu of the entry, and choose **Reconfigure**.
+
+### Discovery
+
+Home Assistant discovers the controller through DHCP, by the hostname `knv` with which the controller requests its IP address. The integration then reads the serial number from `http://<controller address>/serial.html`, which needs no login. Other devices are ignored, and the credentials are only sent after you submit the form.
+
+If the controller is already set up and gets a new IP address, the integration updates the address of the entry and reconnects, but only if the device at the new address reports the same serial number. This also replaces a hostname you entered as **Host** with the IP address. It works for manually added controllers as well. Once Home Assistant has discovered a controller, it also recognizes it by its MAC address, from the next start or reload of the integration.
+
+Home Assistant only learns the address if one of these applies:
+
+- It is in the same subnet (broadcast domain) as the controller. DHCP requests are not visible in other subnets or VLANs, nor in a container without host networking.
+- A router integration in Home Assistant provides device trackers with the IP address, MAC address, and hostname of the devices in the controller's subnet.
+
+Otherwise, add the integration manually and assign the controller a fixed IP address in your router (DHCP reservation), so that the address does not change.
 
 ## Entities
 
@@ -233,9 +250,11 @@ actions:
 
 ## Troubleshooting
 
+- **The controller is not discovered:** check that Home Assistant can learn its address (see [Discovery](#discovery)) and that your router lists it with the hostname `knv`. Home Assistant sees the controller when it requests an IP address after a restart or reconnect, and also scans its own subnet every hour. To trigger the discovery, restart the controller while Home Assistant is running, and wait a few minutes. The [DHCP discovery](https://www.home-assistant.io/integrations/dhcp/) integration must be active; it is part of the default configuration. If your controller uses another hostname, please open an issue. You can always add the integration manually.
+- **A discovered controller cannot be added:** if its IP address changed after it was discovered, the form shows an outdated address. Add the integration manually with the current address; the outdated discovery disappears.
 - **Values stay unknown:** the controller sometimes accepts a subscription without sending the current value. The integration asks again automatically, with growing intervals of up to five minutes. Entities of circuits the controller user may not access always stay unknown.
 - **Login refused although the credentials are correct:** the controller can get into a state in which it refuses every login, for all users of its web interface. Home Assistant then asks you to reauthenticate. Try to log in to the controller's web interface in a browser: if that fails as well, restart the heat pump. Afterwards, complete the reauthentication with the same credentials, or reload the integration.
-- **Repair issue "A different Greenline controller answers", or setup fails with "The controller at the configured address is not the Greenline controller that was set up":** the configured address now belongs to a different controller, for example after the router assigned the controller a new IP address. All entities are unavailable, and Home Assistant shows a repair issue under **Settings → System → Repairs**. The integration does not log in to the other controller. The issue disappears once the right controller answers again. Open the integration, select the three-dot menu of the entry, choose **Reconfigure**, and enter the controller's current address.
+- **Repair issue "A different Greenline controller answers", or setup fails with "The controller at the configured address is not the Greenline controller that was set up":** the configured address now belongs to a different controller, for example after the router assigned the controller a new IP address and Home Assistant could not [discover](#discovery) it. All entities are unavailable, and Home Assistant shows a repair issue under **Settings → System → Repairs**. The integration does not log in to the other controller. The issue disappears once the right controller answers again. To fix it yourself, open the integration, select the three-dot menu of the entry, choose **Reconfigure**, and enter the controller's current address.
 - **Wrong circuits enabled:** download the diagnostics (integration entry → three-dot menu → **Download diagnostics**). The `circuit_reports` section shows which circuits the controller reported for the user. If it lists all circuits, restrict the user's circuits in the controller's web interface (see [Heating and warm-water circuits](#heating-and-warm-water-circuits)). Please attach the file when you open an issue.
 - **Debug logging:** enable **Debug logging** on the integration page, reproduce the problem, and disable it again to download the log. Alternatively, add this to `configuration.yaml`:
 

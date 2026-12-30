@@ -6,7 +6,7 @@ The implementation is in [`api.py`](../custom_components/greenline_lwse_v/api.py
 
 ## Connection
 
-1. **Serial number:** `GET http://<host>/serial.html` (port 80) returns the controller's serial number as plain text. The integration strips surrounding whitespace and uses it as the unique ID of the device. An empty response or an HTTP error fails the connection attempt.
+1. **Serial number:** `GET http://<host>/serial.html` (port 80) returns the controller's serial number as plain text. The integration strips surrounding whitespace and uses it as the unique ID of the device. An empty response or an HTTP error fails the connection attempt. DHCP discovery uses the same request to recognize a controller without logging in, and ignores answers that do not look like a serial number, such as a web page.
 2. **WebSocket:** connect to `ws://<host>:3118/`.
 3. **Handshake:** send the frame `#serial?<serial>\n`. The controller does not reply to it.
 4. **Login:** send the `login` command (see below) and wait for its reply.

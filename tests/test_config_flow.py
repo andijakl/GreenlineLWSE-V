@@ -166,6 +166,7 @@ async def test_reauth_flow(
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "wrong_device"}
+    assert fake_controller.login_count == 1  # Only the wrong password from before.
 
     fake_controller.serial = TEST_DEVICE_ID
     result = await hass.config_entries.flow.async_configure(
@@ -232,6 +233,7 @@ async def test_reconfigure_flow(
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "wrong_device"}
+    assert fake_controller.login_count == 0
 
     fake_controller.serial = TEST_DEVICE_ID
     result = await hass.config_entries.flow.async_configure(

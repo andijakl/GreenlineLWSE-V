@@ -39,6 +39,23 @@ class GreenlineLWSEWrongDeviceError(GreenlineLWSEConnectionError):
     """Raised when a controller with another serial answers."""
 
 
+async def async_get_serial(session: aiohttp.ClientSession, host: str) -> str:
+    """Read the serial of the controller, which does not require a login."""
+    url = URL.build(scheme="http", host=host, path="/serial.html")
+    timeout = aiohttp.ClientTimeout(total=RESPONSE_TIMEOUT)
+    try:
+        async with session.get(url, timeout=timeout) as response:
+            response.raise_for_status()
+            serial = (await response.text(errors="replace")).strip()
+    except (aiohttp.ClientError, TimeoutError) as err:
+        raise GreenlineLWSEConnectionError(
+            f"Could not retrieve controller serial: {err}"
+        ) from err
+    if not serial:
+        raise GreenlineLWSEConnectionError("Controller returned an empty serial")
+    return serial
+
+
 class GreenlineLWSEClient:
     """Client for the MControl2 WebSocket JSON protocol."""
 
@@ -206,7 +223,7 @@ class GreenlineLWSEClient:
         pending_login = asyncio.get_running_loop().create_future()
         self._pending_login = pending_login
         try:
-            serial = await self._async_get_serial()
+            serial = await async_get_serial(self._session, self._host)
             if self._serial is not None and serial != self._serial:
                 raise GreenlineLWSEWrongDeviceError(
                     "A controller with a different serial answered"
@@ -234,22 +251,6 @@ class GreenlineLWSEClient:
             return serial
         finally:
             self._pending_login = None
-
-    async def _async_get_serial(self) -> str:
-        """Fetch the controller serial required by the WebSocket handshake."""
-        url = URL.build(scheme="http", host=self._host, path="/serial.html")
-        timeout = aiohttp.ClientTimeout(total=RESPONSE_TIMEOUT)
-        try:
-            async with self._session.get(url, timeout=timeout) as response:
-                response.raise_for_status()
-                serial = (await response.text()).strip()
-        except (aiohttp.ClientError, TimeoutError) as err:
-            raise GreenlineLWSEConnectionError(
-                f"Could not retrieve controller serial: {err}"
-            ) from err
-        if not serial:
-            raise GreenlineLWSEConnectionError("Controller returned an empty serial")
-        return serial
 
     async def _async_receive_until[T](
         self,
