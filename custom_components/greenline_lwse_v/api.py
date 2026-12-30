@@ -46,7 +46,7 @@ async def async_get_serial(session: aiohttp.ClientSession, host: str) -> str:
     try:
         async with session.get(url, timeout=timeout) as response:
             response.raise_for_status()
-            serial = (await response.text(errors="replace")).strip()
+            serial = (await response.read()).decode(errors="replace").strip()
     except (aiohttp.ClientError, TimeoutError) as err:
         raise GreenlineLWSEConnectionError(
             f"Could not retrieve controller serial: {err}"
