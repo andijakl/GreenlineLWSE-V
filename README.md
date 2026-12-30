@@ -4,6 +4,8 @@
 
 [![Open your Home Assistant instance and open this repository in the Marketplace or HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=andijakl&repository=GreenlineLWSE-V&category=integration)
 
+Available in the Home Assistant Marketplace and in [HACS](https://hacs.xyz/): see [Installation](#installation).
+
 <!-- ha-marketplace:exclude-end -->
 
 A Home Assistant custom integration for [NIBE](https://www.nibe.at/) Greenline heat pumps (formerly KNV) with the MControl2 controller, such as the Greenline LWSE-V. It provides local control and monitoring through the controller's WebSocket interface.
@@ -62,9 +64,13 @@ If all of this applies, the integration very likely works. Please open an issue 
 
 ### Marketplace or HACS
 
-1. Select the **Open your Home Assistant instance** button above. It opens this repository in the Marketplace (Home Assistant 2026.11 and later) or in HACS. Alternatively, add this repository in the Marketplace or HACS as a custom repository of category **Integration**.
-2. Install **NIBE Greenline (KNV)**.
-3. Restart Home Assistant.
+The integration is listed in the Home Assistant Marketplace, which is built into Home Assistant 2026.11 and later, and in HACS for earlier versions. You do not need to add a custom repository.
+
+1. In Home Assistant, go to **Settings → Marketplace**, or open **HACS** in versions before 2026.11, and search for **NIBE Greenline (KNV)**. The button at the top of this page opens it directly.
+2. Install the integration.
+3. Restart Home Assistant, then continue with the [configuration](#configuration).
+
+Home Assistant shows new versions of the integration as updates.
 
 ### Manual
 
