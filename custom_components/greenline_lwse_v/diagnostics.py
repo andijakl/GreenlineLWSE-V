@@ -8,7 +8,15 @@ from homeassistant.core import HomeAssistant
 
 from .coordinator import GreenlineLWSEConfigEntry
 
-TO_REDACT = {CONF_HOST, CONF_PASSWORD, CONF_USERNAME, "unique_id", "title"}
+# The discovery keys contain the MAC address.
+TO_REDACT = {
+    CONF_HOST,
+    CONF_PASSWORD,
+    CONF_USERNAME,
+    "discovery_keys",
+    "title",
+    "unique_id",
+}
 
 
 async def async_get_config_entry_diagnostics(

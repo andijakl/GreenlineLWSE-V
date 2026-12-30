@@ -7,12 +7,16 @@ from yarl import URL
 
 from homeassistant.const import CONF_HOST
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import (
+    CONNECTION_NETWORK_MAC,
+    DeviceInfo,
+    format_mac,
+)
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import GreenlineLWSEConnectionError
 from .const import DEVICE_NAME, DOMAIN, MANUFACTURER, MODEL, Circuit
-from .coordinator import GreenlineLWSECoordinator
+from .coordinator import GreenlineLWSEConfigEntry, GreenlineLWSECoordinator
 
 
 def parse_number(value: str | None) -> float | None:
@@ -37,6 +41,21 @@ def warm_water_key(circuit: Circuit, name: str) -> str:
     return f"warm_water_{circuit.number}_{name}"
 
 
+def _mac_connections(entry: GreenlineLWSEConfigEntry) -> set[tuple[str, str]]:
+    """Return the MAC addresses under which DHCP discovery found the controller.
+
+    The controller does not report its MAC address. Home Assistant adds it to the
+    entry when a discovery flow ends with the entry's serial, also for entries that
+    were added manually. With it, DHCP discovery recognizes the controller at a new
+    address even if the source of the DHCP data does not know the hostname.
+    """
+    return {
+        (CONNECTION_NETWORK_MAC, format_mac(discovery_key.key))
+        for discovery_key in entry.discovery_keys.get("dhcp", ())
+        if isinstance(discovery_key.key, str)
+    }
+
+
 class GreenlineLWSEEntity(CoordinatorEntity[GreenlineLWSECoordinator]):
     """Base entity for the Greenline device tracked by an entry."""
 
@@ -57,6 +76,7 @@ class GreenlineLWSEEntity(CoordinatorEntity[GreenlineLWSECoordinator]):
             self._attr_entity_registry_enabled_default = False
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, coordinator.device_id)},
+            connections=_mac_connections(coordinator.config_entry),
             manufacturer=MANUFACTURER,
             model=MODEL,
             name=DEVICE_NAME,

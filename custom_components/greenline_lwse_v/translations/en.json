@@ -2,8 +2,10 @@
   "config": {
     "abort": {
       "already_configured": "Device is already configured",
+      "cannot_connect": "Failed to connect",
       "reauth_successful": "Re-authentication was successful",
-      "reconfigure_successful": "Reconfiguration was successful"
+      "reconfigure_successful": "Reconfiguration was successful",
+      "wrong_device": "A different Greenline controller now answers at the discovered address. Add the integration manually with the current address of your controller."
     },
     "error": {
       "cannot_connect": "Failed to connect",
@@ -20,6 +22,18 @@
         },
         "data_description": {
           "host": "The IP address or hostname of the NIBE Greenline heat pump controller, for example 192.168.20.1.",
+          "password": "The password used to log in to the device's web interface.",
+          "username": "The username used to log in to the device's web interface."
+        }
+      },
+      "discovery_confirm": {
+        "title": "Greenline controller discovered",
+        "description": "A NIBE Greenline (KNV) heat pump controller was found at {host}. Enter the login for its web interface to add it.",
+        "data": {
+          "password": "Password",
+          "username": "Username"
+        },
+        "data_description": {
           "password": "The password used to log in to the device's web interface.",
           "username": "The username used to log in to the device's web interface."
         }

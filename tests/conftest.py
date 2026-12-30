@@ -36,22 +36,29 @@ from custom_components.greenline_lwse_v.const import (
     WW_TARGET_TEMPERATURE,
     WW_TARGET_TEMPERATURE_REDUCED,
 )
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_DHCP, ConfigEntryState, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.discovery_flow import DiscoveryKey
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.util.async_ import get_scheduled_timer_handles
 
 from .fake_controller import (
     CONTROLLER_HOST,
+    CONTROLLER_NEW_HOST,
     FakeController,
     FakeControllerResolver,
     wait_for,
 )
 
 TEST_HOST = CONTROLLER_HOST
+TEST_NEW_HOST = CONTROLLER_NEW_HOST
 TEST_USERNAME = "homeassistant"
 TEST_PASSWORD = "test-password"
-TEST_DEVICE_ID = "120617430000044"
+TEST_DEVICE_ID = "123456789012345"
+OTHER_DEVICE_ID = "999999999999999"
+# Invented; Home Assistant passes MAC addresses from DHCP without separators.
+TEST_MAC = "020000aabbcc"
 
 HK1, HK2 = HEATING_CIRCUITS[:2]
 WW1, WW2 = WARM_WATER_CIRCUITS
@@ -96,6 +103,20 @@ TEST_DATA = {
     DAP_COMPRESSOR_HOURS: "10235",
     DAP_BACKUP_HEATER_HOURS: "218",
 }
+
+
+async def discover(
+    hass: HomeAssistant, host: str = TEST_HOST, mac: str = TEST_MAC
+) -> ConfigFlowResult:
+    """Start a flow as the DHCP integration does for a matching device."""
+    return await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={
+            "source": SOURCE_DHCP,
+            "discovery_key": DiscoveryKey(domain="dhcp", key=mac, version=1),
+        },
+        data=DhcpServiceInfo(ip=host, hostname="knv", macaddress=mac),
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -184,6 +205,10 @@ async def controller_session(
         patch(
             "custom_components.greenline_lwse_v.config_flow.async_get_clientsession",
             return_value=session,
+        ),
+        patch(
+            "custom_components.greenline_lwse_v.config_flow.DISCOVERY_RETRY_DELAYS",
+            (0.05, 0.1),
         ),
         patch("custom_components.greenline_lwse_v.api.RECONNECT_DELAY", 0.05),
         patch("custom_components.greenline_lwse_v.api.RESPONSE_TIMEOUT", 1),

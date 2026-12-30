@@ -13,7 +13,7 @@ Frames mirror those recorded from a real controller (web-app version 1.3):
                                                   "retval":0}\n
 
 The controller serves HTTP on port 80 and the WebSocket on port 3118. Tests route
-both to one local server through a resolver for CONTROLLER_HOST.
+both to one local server through a resolver for CONTROLLER_HOSTS.
 """
 
 import asyncio
@@ -25,6 +25,9 @@ from aiohttp import web
 from aiohttp.abc import AbstractResolver, ResolveResult
 
 CONTROLLER_HOST = "greenline.test"
+# The same controller after the router assigned it another address.
+CONTROLLER_NEW_HOST = "greenline-new.test"
+CONTROLLER_HOSTS = (CONTROLLER_HOST, CONTROLLER_NEW_HOST)
 
 
 class FakeController:
@@ -39,6 +42,7 @@ class FakeController:
         self.password = password
         self.values = dict(values)
         self.serial_status = 200
+        self.serial_requests = 0
         self.login_error: Any = "Login failed"
         self.answer_login = True
         # Cleared to accept TCP connections without answering the WebSocket handshake.
@@ -105,6 +109,7 @@ class FakeController:
             await ws.send_str(frame)
 
     async def _handle_serial(self, request: web.Request) -> web.Response:
+        self.serial_requests += 1
         return web.Response(
             status=self.serial_status, text=self.serial, content_type="text/html"
         )
@@ -200,7 +205,7 @@ class FakeController:
 
 
 class FakeControllerResolver(AbstractResolver):
-    """Resolve CONTROLLER_HOST on any port to the fake controller."""
+    """Resolve CONTROLLER_HOSTS on any port to the fake controller."""
 
     def __init__(self, controller: FakeController) -> None:
         """Initialize the resolver."""
@@ -210,7 +215,7 @@ class FakeControllerResolver(AbstractResolver):
         self, host: str, port: int = 0, family: socket.AddressFamily = socket.AF_INET
     ) -> list[ResolveResult]:
         """Return the local address of the fake controller."""
-        if host != CONTROLLER_HOST:
+        if host not in CONTROLLER_HOSTS:
             raise OSError(f"Unknown host {host}")
         return [
             ResolveResult(
